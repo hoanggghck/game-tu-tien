@@ -1,0 +1,22 @@
+{
+  "version": 2,
+  "name": "tutienlo.zip",
+  "items": [
+    "Tu Tien Lo.sh",
+    "tutienlo"
+  ],
+  "items_opt": [],
+  "attr": {
+    "title": "Tu Tiên Lộ",
+    "porter": ["hoanggghck"],
+    "desc": "Game hành động phiêu lưu 2D pixel chủ đề tu tiên.",
+    "inst": "Sẵn sàng để chơi.",
+    "genres": ["action", "adventure", "rpg"],
+    "image": {},
+    "rtr": true,
+    "exp": false,
+    "runtime": null,
+    "reqs": [],
+    "arch": ["aarch64"]
+  }
+}

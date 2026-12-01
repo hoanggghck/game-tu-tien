@@ -1,0 +1,7 @@
+build/
+*.love
+log.txt
+save/
+.DS_Store
+Thumbs.db
+.vscode/

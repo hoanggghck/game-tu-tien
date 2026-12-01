@@ -1,0 +1,5 @@
+# Script chạy trên máy Linux handheld phải giữ xuống dòng LF
+*.sh   text eol=lf
+*.lua  text eol=lf
+*.ttf  binary
+*.png  binary
