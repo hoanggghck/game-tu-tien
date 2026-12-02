@@ -8,7 +8,8 @@ cd "$(dirname "$0")/.."
 rm -rf build
 mkdir -p build
 
-zip -9 -q -r build/game.love main.lua conf.lua src assets
+# assets/design holds HTML design previews, not game data: keep them out of the package
+zip -9 -q -r build/game.love main.lua conf.lua src assets -x "assets/design/*"
 echo "✓ build/game.love"
 
 PORT=build/portmaster/ports

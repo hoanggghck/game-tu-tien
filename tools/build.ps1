@@ -15,7 +15,8 @@ New-Item -ItemType Directory build | Out-Null
 $lovePath = Join-Path $root "build/game.love"
 $zip = [System.IO.Compression.ZipFile]::Open($lovePath, "Create")
 try {
-  $items = @("main.lua", "conf.lua") + (Get-ChildItem -Recurse -File src, assets | ForEach-Object { $_.FullName })
+  # assets/design holds HTML design previews, not game data: keep them out of the package
+  $items = @("main.lua", "conf.lua") + (Get-ChildItem -Recurse -File src, assets | Where-Object { $_.FullName -notmatch '[\\/]assets[\\/]design[\\/]' } | ForEach-Object { $_.FullName })
   foreach ($item in $items) {
     $full = (Resolve-Path $item).Path
     $rel = $full.Substring($root.Path.Length + 1).Replace("\", "/")

@@ -1,0 +1,762 @@
+<title>Tủ đồ Tu Tiên Lộ</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=VT323&family=Be+Vietnam+Pro:wght@400;500;600&display=swap">
+<style>
+/* Layout: one column; a "dressing room" stage on top, then two catalog grids (outfits, weapons). Single dark look taken from the game's own palette. */
+:root {
+  color-scheme: dark;
+  --bg: #141523;
+  --panel: #1d2033;
+  --panel-2: #262a42;
+  --line: #333c57;
+  --fg: #f4f4f4;
+  --muted: #94b0c2;
+  --accent: #73eff7;
+  --gold: #ffcd75;
+  --font-pixel: "VT323", ui-monospace, "Courier New", monospace;
+  --font-body: "Be Vietnam Pro", system-ui, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.55;
+}
+.wrap {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding-block: 32px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid;
+  gap: 48px;
+}
+h1, h2 { font-family: var(--font-pixel); font-weight: 400; margin: 0; text-wrap: balance; letter-spacing: .5px; }
+h1 { font-size: clamp(40px, 7vw, 64px); line-height: 1; color: var(--gold); }
+h2 { font-size: 34px; line-height: 1; }
+.lede { color: var(--muted); max-width: 65ch; margin: 12px 0 0; }
+.eyebrow { font-family: var(--font-pixel); font-size: 20px; color: var(--accent); letter-spacing: 1px; text-transform: uppercase; }
+canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: block; max-width: 100%; }
+
+/* Dressing room */
+.stage {
+  display: grid;
+  grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+  gap: 28px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 24px;
+}
+.preview { display: grid; gap: 14px; justify-items: center; align-content: start; }
+.seg { display: flex; flex-wrap: wrap; gap: 8px; }
+.seg .chip { padding: 7px 12px; }
+.preview .big {
+  width: 336px; height: 288px;
+  background:
+    linear-gradient(var(--panel-2), var(--panel-2)) padding-box;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.realsize { display: flex; gap: 16px; align-items: end; color: var(--muted); font-size: 13px; }
+.realsize figure { margin: 0; display: grid; gap: 6px; justify-items: center; }
+.realsize canvas { background: var(--panel-2); border: 1px solid var(--line); }
+.now { text-align: center; }
+.now b { font-family: var(--font-pixel); font-size: 28px; font-weight: 400; color: var(--gold); display: block; line-height: 1.1; }
+.now span { color: var(--muted); font-size: 13px; }
+.pickers { display: grid; gap: 20px; min-width: 0; align-content: start; }
+.pick-title { font-family: var(--font-pixel); font-size: 22px; color: var(--muted); margin: 0 0 8px; }
+.chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+.chip {
+  display: flex; align-items: center; gap: 8px;
+  background: var(--panel-2); color: var(--fg);
+  border: 1px solid var(--line); border-radius: 4px;
+  padding: 6px 8px; cursor: pointer;
+  font: 500 13px/1.2 var(--font-body); text-align: left;
+}
+.chip:hover { border-color: var(--muted); }
+.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chip[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.chip canvas { flex: none; }
+details { border-top: 1px solid var(--line); padding-top: 12px; }
+summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+pre {
+  margin: 10px 0 0; padding: 12px; overflow-x: auto;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 4px;
+  font: 14px/1.25 ui-monospace, Consolas, monospace; color: var(--fg);
+}
+
+/* Catalog grids */
+.section-head { display: grid; gap: 6px; margin-bottom: 18px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+.card {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+  padding: 14px; display: grid; gap: 10px; align-content: start;
+  cursor: pointer; text-align: left; color: var(--fg); font: inherit;
+}
+.card:hover { border-color: var(--muted); }
+.card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.card .art { background: var(--panel-2); border-radius: 4px; display: grid; place-items: center; padding: 10px; }
+.card h3 { margin: 0; font-family: var(--font-pixel); font-weight: 400; font-size: 26px; line-height: 1; }
+.card p { margin: 0; color: var(--muted); font-size: 13.5px; }
+.tag {
+  justify-self: start; font-family: var(--font-pixel); font-size: 17px; line-height: 1;
+  padding: 3px 7px 2px; border-radius: 3px; border: 1px solid currentColor;
+}
+.tag.melee { color: var(--gold); }
+.tag.ranged { color: var(--accent); }
+.tag.magic { color: #b48ae0; }
+.swatches { display: flex; gap: 3px; }
+.swatches i { width: 12px; height: 12px; border-radius: 2px; border: 1px solid var(--line); }
+
+.note {
+  color: var(--muted); font-size: 13.5px; max-width: 70ch;
+  border-left: 2px solid var(--line); padding-left: 14px;
+}
+.note code { color: var(--fg); font-size: 13px; }
+
+@media (max-width: 720px) {
+  .stage { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+  .preview .big { width: 280px; height: 240px; }
+}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Bản xem thử · pixel 16×16</div>
+    <h1>Tủ đồ Tu Tiên Lộ</h1>
+    <p class="lede">10 bộ y phục và 10 món binh khí, vẽ đúng khổ 16×16 và chỉ dùng 21 màu trong bảng màu của game. Chọn y phục và binh khí ở phòng thử đồ: binh khí mặc định lơ lửng bên vai kiểu ngự kiếm, cao bằng nhân vật, có linh khí bên dưới.</p>
+  </header>
+
+  <section class="stage" aria-label="Phòng thử đồ">
+    <div class="preview">
+      <canvas id="big" class="big" width="336" height="288"></canvas>
+      <div class="now"><b id="nowName"></b><span id="nowSub"></span></div>
+      <div class="realsize">
+        <figure><canvas id="x4" width="224" height="192"></canvas><figcaption>Cỡ trên Brick (×4)</figcaption></figure>
+        <figure><canvas id="x1" width="56" height="48"></canvas><figcaption>Cỡ gốc (×1)</figcaption></figure>
+      </div>
+    </div>
+    <div class="pickers">
+      <div>
+        <h2 class="pick-title">Cách mang binh khí</h2>
+        <div class="seg" id="modeSeg">
+          <button type="button" class="chip" id="mode-float" data-mode="float">Lơ lửng bên vai</button>
+          <button type="button" class="chip" id="mode-hold" data-mode="hold">Cầm trên tay</button>
+        </div>
+      </div>
+      <div>
+        <h2 class="pick-title">Y phục</h2>
+        <div class="chips" id="outfitChips"></div>
+      </div>
+      <div>
+        <h2 class="pick-title">Binh khí</h2>
+        <div class="chips" id="weaponChips"></div>
+      </div>
+      <details>
+        <summary>Xem dữ liệu sprite (dán thẳng vào sprites.lua)</summary>
+        <pre id="code"></pre>
+      </details>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2>Y phục</h2>
+      <p class="lede">Mỗi bộ thay cả đầu, thân và chân. Bấm một thẻ để mặc thử.</p>
+    </div>
+    <div class="grid" id="outfitGrid"></div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2>Binh khí</h2>
+      <p class="lede">Vẽ dựng đứng, có điểm cầm nắm để ghép vào tay nhân vật. Dòng mô tả là gợi ý cách đánh, chưa phải thiết kế chốt.</p>
+    </div>
+    <div class="grid" id="weaponGrid"></div>
+  </section>
+
+  <p class="note">Ký tự trong dữ liệu sprite tra màu theo <code>src/core/palette.lua</code>, "." là trong suốt. Màn hình Brick 1024×768 phóng khung game 256×192 lên 4 lần, nên ô "Cỡ trên Brick" gần với cỡ thật khi chơi.</p>
+</div>
+
+<script>
+// Palette copied from src/core/palette.lua
+const PAL = {
+  k:"#1a1c2c", n:"#333c57", E:"#566c86", e:"#94b0c2", w:"#f4f4f4", r:"#b13e53", R:"#6e2639",
+  o:"#ef7d57", y:"#ffcd75", g:"#a7f070", G:"#38b764", D:"#257179", C:"#73eff7", c:"#41a6f6",
+  u:"#3b5dc9", U:"#29366f", p:"#5d275d", s:"#f2c79a", S:"#c98a5e", b:"#8a5a3b", B:"#4e3227"
+};
+
+// Shared face rows (hair + face) reused by most outfits
+const HAIR = [
+  "................",
+  "......kkkk......",
+  ".....knnnnk.....",
+  "....kknnnnkk....",
+  "...knnnnnnnnk...",
+  "...knnnnnnnnk...",
+];
+const FACE = [
+  "..knnssssssnnk..",
+  "..knskssssksnk..",
+  "...kssssssssk...",
+];
+
+const OUTFITS = [
+  { id:"daobao", name:"Đạo bào ngoại môn", desc:"Áo trắng viền lam của đệ tử mới nhập môn. Bộ mặc định.",
+    rows:[...HAIR, ...FACE,
+      "...kwwwuuwwwk...",
+      "..kswwwuuwwwsk..",
+      "..kswwwwwwwwsk..",
+      "...kUUUUUUUUk...",
+      "...kwwweewwwk...",
+      "....kBBkkBBk....",
+      "....kkk..kkk...."] },
+  { id:"thanhsam", name:"Thanh sam kiếm khách", desc:"Áo xanh gọn tay, khăn buộc trán đỏ, hợp lối đánh nhanh.",
+    rows:[
+      "................",
+      "......kkkk......",
+      ".....knnnnk.....",
+      "....kknnnnkk....",
+      "...knnnnnnnnk...",
+      "...kccccccccr...",
+      "..knnssssssnnkr.",
+      "..knskssssksnk..",
+      "...kssssssssk...",
+      "...kccDuuDcck...",
+      "..kscccDDcccsk..",
+      "..ksccccccccsk..",
+      "...kBBByyBBBk...",
+      "...kcccuuccck...",
+      "....kUUkkUUk....",
+      "....kkk..kkk...."] },
+  { id:"hacy", name:"Hắc y sát thủ", desc:"Đồ đen bịt mặt, khăn đỏ. Hợp với ám khí và đòn lén.",
+    rows:[
+      "................",
+      "......kkkk......",
+      ".....knnnnk.....",
+      "....kknnnnkk....",
+      "...knnnnnnnnk...",
+      "...kRRRRRRRRk...",
+      "..knnssssssnnk..",
+      "..knskssssksnk..",
+      "...knnnnnnnnk...",
+      "...knnnrrnnnk...",
+      "..ksnnnrrnnnsk..",
+      "..ksnnnnrRnnsk..",
+      "...kEEEEEEEEk...",
+      "...knnnnnnnnk...",
+      "....knnkknnk....",
+      "....kkk..kkk...."] },
+  { id:"huyetbao", name:"Huyết bào ma tu", desc:"Áo choàng đỏ thẫm, mắt đỏ, trâm máu. Phe ma đạo.",
+    rows:[
+      "................",
+      "......kkrk......",
+      ".....knnnnk.....",
+      "....kknnnnkk....",
+      "...knnnnnnnnk...",
+      "...knnnnnnnnk...",
+      "..knnssssssnnk..",
+      "..knsrssssrsnk..",
+      "...kssssssssk...",
+      "...kRRRppRRRk...",
+      "..ksRrRppRrRsk..",
+      "..ksRrRRRRrRsk..",
+      "...kkkkppkkkk...",
+      "...kRRrRRrRRk...",
+      "...kRRRkkRRRk...",
+      "....kkk..kkk...."] },
+  { id:"casa", name:"Cà sa Phật môn", desc:"Đầu trọc, cà sa cam vàng, chuỗi hạt trước ngực.",
+    rows:[
+      "................",
+      "......kkkk......",
+      ".....kssssk.....",
+      "....kssssssk....",
+      "...kssssssssk...",
+      "...ksssssssSk...",
+      "..kssssssssssk..",
+      "..ksskssssksSk..",
+      "...kssssssssk...",
+      "...kyBoBoBoyk...",
+      "..ksyyoooooysk..",
+      "..ksyyyooooosk..",
+      "...kyyyyoooook..",
+      "...kyyyyyoook...",
+      "....kSSkkSSk....",
+      "....kkk..kkk...."] },
+  { id:"nhosinh", name:"Nho sinh thư viện", desc:"Mũ cánh chuồn, áo xám lam dài, đai xanh. Kiểu văn nhân.",
+    rows:[
+      "................",
+      "....kkkkkkkk....",
+      ".kk.knnnnnnk.kk.",
+      ".kkkknnnnnnkkkk.",
+      "...knnnnnnnnk...",
+      "...knnnnnnnnk...",
+      ...FACE,
+      "...keeewweeek...",
+      "..kseeewweeesk..",
+      "..kseeeeeeeesk..",
+      "...kuuuuuuuuk...",
+      "...keeeeeeeek...",
+      "...keeekkeeek...",
+      "....kkk..kkk...."] },
+  { id:"giaptru", name:"Giáp trụ tướng quân", desc:"Mũ sắt chỏm đỏ, giáp lá viền vàng, áo choàng đỏ sau lưng.",
+    rows:[
+      ".......rr.......",
+      "......krrk......",
+      ".....kEyyEk.....",
+      "....kEEeeEEk....",
+      "...kEEEeeEEEk...",
+      "...kyyyyyyyyk...",
+      "..kEnssssssnEk..",
+      "..kEskssssksEk..",
+      "...kssssssssk...",
+      "...keEEyyEEek...",
+      "..rseEEEEEEesr..",
+      "..rseEEyyEEesr..",
+      "..rkyyyyyyyykr..",
+      "..rkEeEEEEeEkr..",
+      "..R.kEEkkEEk.R..",
+      "....kkk..kkk...."] },
+  { id:"dansu", name:"Đan sư luyện đan", desc:"Áo tím viền vàng, trâm ngọc, hồ lô thuốc bên hông.",
+    rows:[
+      "................",
+      "......kkGk......",
+      ".....knnnnk.....",
+      "....kknnnnkk....",
+      "...knnnnnnnnk...",
+      "...knnnnnnnnk...",
+      ...FACE,
+      "...kpppyypppk...",
+      "..kspppyypppsk..",
+      "..kspppppppysk..",
+      "...kyyyyyyyyk...",
+      "...kpoopppppk...",
+      "...kpppkkpppk...",
+      "....kkk..kkk...."] },
+  { id:"anSi", name:"Ẩn sĩ nón lá", desc:"Nón lá rộng vành, râu trắng, áo tơi rơm. Cao nhân ẩn thế.",
+    rows:[
+      ".......kk.......",
+      "......kyyk......",
+      ".....kyybyk.....",
+      "....kyybyyyk....",
+      "..kkyybyyyyykk..",
+      "kbbyyyyyyyyyybbk",
+      "..knnssssssnnk..",
+      "..knskssssksnk..",
+      "...kswwwwwwsk...",
+      "...kbbwwwwbbk...",
+      "..ksybybybybsk..",
+      "..ksbybybybysk..",
+      "...kybybybybk...",
+      "...kbbbbbbbbk...",
+      "....kbbkkbbk....",
+      "....kkk..kkk...."] },
+  { id:"tienbao", name:"Tiên bào chân nhân", desc:"Kim quan gắn ngọc, áo trắng viền linh khí, có hào quang.",
+    rows:[
+      "......kyyk......",
+      ".....kyCCyk.....",
+      ".....kyyyyk.....",
+      "....kknnnnkk....",
+      "...knnnnnnnnk...",
+      "...knnnnnnnnk...",
+      ...FACE,
+      "...kwCwwwwCwk...",
+      "C.kswCwwwwCwsk.C",
+      "..kswwCwwCwwsk..",
+      "...kCCCyyCCCk...",
+      ".C.kwwwwwwwwk.C.",
+      "...kwCwkkwCwk...",
+      "....kkk..kkk...."] },
+];
+
+// Weapons are drawn upright; grip = [row, col] of the pixel that sits in the hand.
+const WEAPONS = [
+  { id:"kiem", name:"Trường kiếm", kind:"melee", kindName:"Cận chiến", grip:[12,7],
+    desc:"Nhanh, tầm vừa. Chém ba nhát liên hoàn.",
+    rows:[
+      ".......kk.......",
+      "......kwek......",
+      "......kwek......",
+      "......kwek......",
+      "......kwek......",
+      "......kwek......",
+      "......kwek......",
+      "......kwek......",
+      "......kwek......",
+      "....kyyyyyyk....",
+      "......kBBk......",
+      "......kBnk......",
+      "......kBBk......",
+      "......kBnk......",
+      "......kyyk......",
+      ".......kk......."] },
+  { id:"dao", name:"Đại đao", kind:"melee", kindName:"Cận chiến", grip:[11,7],
+    desc:"Chậm, sát thương lớn, đánh trúng đẩy lùi quái.",
+    rows:[
+      ".........k......",
+      "........kwk.....",
+      ".......kwwek....",
+      "......kwweEk....",
+      "......kwweEk....",
+      "......kwweEk....",
+      "......kwweEk....",
+      "......kwweEk....",
+      "......kwweEk....",
+      ".....kyyyyyyk...",
+      "......kRRk......",
+      "......kRRk......",
+      "......kRRk......",
+      "......kyyk......",
+      ".......rr.......",
+      "......r..r......"] },
+  { id:"riu", name:"Chiến phủ", kind:"melee", kindName:"Cận chiến", grip:[12,7],
+    desc:"Rìu chiến. Rất chậm nhưng phá được giáp và khiên.",
+    rows:[
+      "......kkk.......",
+      "......kbkkkk....",
+      "......kbkeeEk...",
+      "......kbkeeeEk..",
+      "......kbkeeeewk.",
+      "......kbkeeeewk.",
+      "......kbkeeeEk..",
+      "......kbkeeEk...",
+      "......kbkkkk....",
+      "......kbk.......",
+      "......kbk.......",
+      "......kBk.......",
+      "......kbk.......",
+      "......kBk.......",
+      "......kbk.......",
+      "......kkk......."] },
+  { id:"thuong", name:"Trường thương", kind:"melee", kindName:"Cận chiến", grip:[12,7],
+    desc:"Tầm dài nhất trong nhóm cận chiến. Đâm thẳng, giữ quái ở xa.",
+    rows:[
+      ".......k........",
+      "......kwk.......",
+      "......kwk.......",
+      ".....kwwek......",
+      ".....kweek......",
+      "......kek.......",
+      ".....rrbrr......",
+      "....rRrbrRr.....",
+      ".....r.b.r......",
+      "......kbk.......",
+      "......kbk.......",
+      "......kbk.......",
+      "......kbk.......",
+      "......kbk.......",
+      "......kbk.......",
+      "......kkk......."] },
+  { id:"phitieu", name:"Phi tiêu", kind:"ranged", kindName:"Tầm xa", grip:[12,8],
+    desc:"Ném nhanh, sát thương nhỏ, mang theo có hạn.",
+    rows:[
+      "..........k.....",
+      ".........kwk....",
+      ".........kwk....",
+      ".....k...kek....",
+      "....kwk...E.....",
+      "....kwk...E.....",
+      "....kek..rEr....",
+      ".....E...r.r....",
+      ".....E..k.......",
+      "....rErkwk......",
+      "....r.rkwk......",
+      ".......kek......",
+      "........E.......",
+      "........E.......",
+      ".......rEr......",
+      ".......r.r......"] },
+  { id:"cung", name:"Trường cung", kind:"ranged", kindName:"Tầm xa", grip:[7,5],
+    desc:"Giữ nút để kéo dây, giữ càng lâu bắn càng mạnh.",
+    rows:[
+      ".........kk.....",
+      ".......kb.w.....",
+      "......kb..w.....",
+      ".....kb...w.....",
+      ".....kb...w.....",
+      "....kb....w.....",
+      "....kb....w.....",
+      "....kyk...w.....",
+      "....kyk...w.....",
+      "....kb....w.....",
+      "....kb....w.....",
+      ".....kb...w.....",
+      ".....kb...w.....",
+      "......kb..w.....",
+      ".......kb.w.....",
+      ".........kk....."] },
+  { id:"no", name:"Nỏ", kind:"ranged", kindName:"Tầm xa", grip:[10,7],
+    desc:"Bắn thẳng, xuyên mạnh, nạp tên chậm.",
+    rows:[
+      "................",
+      "......kwek......",
+      ".kkkkkkwekkkkkk.",
+      ".kEEEEEbbEEEEEk.",
+      ".kkwwwkbbkwwwkk.",
+      "......kbbk......",
+      "......kyyk......",
+      "......kbbk......",
+      "......kbbk......",
+      "......kbbk......",
+      "......kbbk......",
+      "......kBBk......",
+      "......kBBk......",
+      "......kkkk......",
+      "................",
+      "................"] },
+  { id:"thietphien", name:"Thiết phiến", kind:"melee", kindName:"Cận chiến", grip:[12,7],
+    desc:"Quạt sắt. Đánh gần, hoặc phóng quạt bay vòng rồi quay về tay.",
+    rows:[
+      "................",
+      "....kkkkkkkk....",
+      "..kkwwwwwwwwkk..",
+      "..kwEwwrrwwEwk..",
+      "..kwEwrrrrwEwk..",
+      "...kwEwrrwEwk...",
+      "...kwwEwwEwwk...",
+      "....kwEwwEwk....",
+      ".....kwEEwk.....",
+      "......kEEk......",
+      "......kyyk......",
+      "......kEEk......",
+      "......kEEk......",
+      "......kyyk......",
+      ".......rr.......",
+      "......r..r......"] },
+  { id:"phattran", name:"Phất trần", kind:"magic", kindName:"Pháp khí", grip:[4,7],
+    desc:"Quất tầm ngắn, hất văng đạn của quái.",
+    rows:[
+      ".......kk.......",
+      "......kyyk......",
+      "......kbbk......",
+      "......kbbk......",
+      "......kbbk......",
+      "......kbbk......",
+      ".....kyyyyk.....",
+      ".....kwwwwk.....",
+      "....kwwewwwk....",
+      "....kwewwewk....",
+      "...kwwewwewwk...",
+      "...kwewwewwek...",
+      "...kwwewwewwk...",
+      "..kwewwewwewek..",
+      "..kwe.we.ew.ek..",
+      "...k..k..k..k..."] },
+  { id:"chuy", name:"Đồng chùy", kind:"melee", kindName:"Cận chiến", grip:[12,7],
+    desc:"Nện xuống đất tạo chấn động, choáng quái xung quanh.",
+    rows:[
+      ".......kk.......",
+      "......kyyk......",
+      "..k.kkyyyykk.k..",
+      "..kkyyyyyyyykk..",
+      "...kyyoyyoyyk...",
+      ".kkkyyyyyyyykkk.",
+      "...kyoyyoyyyk...",
+      "..kkyyyyyyyykk..",
+      "..k.kkyyyykk.k..",
+      "......kkkk......",
+      "......kBBk......",
+      "......kbbk......",
+      "......kBBk......",
+      "......kbbk......",
+      "......kyyk......",
+      ".......kk......."] },
+];
+
+// Sanity check: every row must be 16 chars and use palette letters only
+for (const list of [OUTFITS, WEAPONS]) for (const it of list) {
+  if (it.rows.length !== 16) console.error(it.id, "rows", it.rows.length);
+  it.rows.forEach((r, i) => {
+    if (r.length !== 16) console.error(it.id, "row", i, "len", r.length);
+    for (const ch of r) if (ch !== "." && !PAL[ch]) console.error(it.id, "bad char", ch);
+  });
+}
+
+function paint(ctx, rows, ox, oy, s) {
+  for (let y = 0; y < rows.length; y++) {
+    const r = rows[y];
+    for (let x = 0; x < r.length; x++) {
+      const ch = r[x];
+      if (ch === ".") continue;
+      ctx.fillStyle = PAL[ch];
+      ctx.fillRect((ox + x) * s, (oy + y) * s, s, s);
+    }
+  }
+}
+
+// Board is 56x48 game pixels. Character at (8,28); the hold-mode grip lands on the right fist (row 11, col 12).
+const BW = 56, BH = 48, CX = 8, CY = 28, FIST = [11, 12];
+const REDUCE = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Paint rows with each sprite cell k game pixels wide, at board position (gx, gy)
+function paintK(ctx, rows, gx, gy, k, s) {
+  for (let y = 0; y < rows.length; y++) {
+    const r = rows[y];
+    for (let x = 0; x < r.length; x++) {
+      const ch = r[x];
+      if (ch === ".") continue;
+      ctx.fillStyle = PAL[ch];
+      ctx.fillRect((gx + x * k) * s, (gy + y * k) * s, k * s, k * s);
+    }
+  }
+}
+function bbox(rows) {
+  let x0 = 16, y0 = 16, x1 = -1, y1 = -1;
+  rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (r[x] !== ".") {
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } });
+  return { x0, y0, x1, y1 };
+}
+
+function drawScene(canvas, s, t) {
+  const ctx = canvas.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const o = OUTFITS[state.outfit], w = WEAPONS[state.weapon], k = state.size;
+  const groundY = CY + 16;
+
+  let wx, wy, bob = 0;
+  if (state.mode === "float") {
+    const b = w.box;
+    bob = REDUCE ? 0 : Math.round(Math.sin(t * 2.4) * 1.5);
+    wx = CX + 15 - b.x0 * k;               // content starts just right of the shoulder
+    wy = CY + 7 - (b.y1 + 1) * k + bob;    // content bottom hovers at shoulder height
+    // weapon shadow on the ground, shrinks as it rises
+    const cx = wx + Math.round((b.x0 + b.x1 + 1) * k / 2);
+    const sw = 6 + bob;
+    ctx.fillStyle = "rgba(0,0,0,.3)";
+    ctx.fillRect((cx - sw / 2 | 0) * s, groundY * s, sw * s, s);
+  }
+
+  // character shadow + body
+  ctx.fillStyle = "rgba(0,0,0,.35)";
+  ctx.fillRect((CX + 3) * s, groundY * s, 10 * s, s);
+  paintK(ctx, o.rows, CX, CY, 1, s);
+
+  if (state.mode === "float") {
+    const b = w.box;
+    const left = wx + b.x0 * k, right = wx + (b.x1 + 1) * k;
+    const top = wy + b.y0 * k, bottom = wy + (b.y1 + 1) * k;
+    // spirit ring under the weapon
+    ctx.globalAlpha = REDUCE ? 0.6 : 0.45 + 0.3 * Math.sin(t * 5);
+    ctx.fillStyle = PAL.C;
+    ctx.fillRect((left + 1) * s, (bottom + 2) * s, Math.max(2, right - left - 2) * s, s);
+    ctx.globalAlpha = 1;
+    paintK(ctx, w.rows, wx, wy, k, s);
+    // rising sparkles
+    if (!REDUCE) {
+      const width = right - left, height = bottom - top;
+      for (let i = 0; i < 5; i++) {
+        const p = (t * 0.6 + i / 5) % 1;
+        if (p > 0.85) continue;
+        const px = left + ((i * 7 + 3) % Math.max(1, width + 4)) - 2;
+        const py = Math.round(bottom + 2 - p * (height + 6));
+        ctx.fillStyle = i % 2 ? PAL.w : PAL.C;
+        ctx.fillRect(px * s, py * s, s, s);
+      }
+    }
+  } else {
+    wx = CX + FIST[1] - w.grip[1] * k;
+    wy = CY + FIST[0] - w.grip[0] * k;
+    paintK(ctx, w.rows, wx, wy, k, s);
+    // redraw the fist on top so the hand wraps the handle
+    const fist = o.rows[FIST[0]][FIST[1]];
+    if (fist !== ".") {
+      ctx.fillStyle = PAL[fist];
+      ctx.fillRect((CX + FIST[1]) * s, (CY + FIST[0]) * s, s, s);
+    }
+  }
+}
+function drawSingle(canvas, rows, scale) {
+  canvas.width = 16 * scale; canvas.height = 16 * scale;
+  const ctx = canvas.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+  paint(ctx, rows, 0, 0, scale);
+}
+function usedColors(rows) {
+  const set = new Set();
+  rows.forEach(r => { for (const ch of r) if (ch !== "." && ch !== "k") set.add(ch); });
+  return [...set];
+}
+
+const state = { outfit: 0, weapon: 0, mode: "float", size: 1 };
+WEAPONS.forEach(w => { w.box = bbox(w.rows); });
+
+function luaBlock(name, rows) {
+  return `S.${name} = {\n` + rows.map(r => `  "${r}",`).join("\n") + "\n}";
+}
+
+function render() {
+  const o = OUTFITS[state.outfit], w = WEAPONS[state.weapon];
+  document.getElementById("nowName").textContent = o.name;
+  document.getElementById("nowSub").textContent =
+    (state.mode === "float" ? "ngự " : "cầm ") + w.name.toLowerCase();
+  document.querySelectorAll("#modeSeg .chip").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === state.mode));
+  document.querySelectorAll("#sizeSeg .chip").forEach(b => b.setAttribute("aria-pressed", Number(b.dataset.size) === state.size));
+  if (REDUCE) drawAll(0);
+  document.querySelectorAll("#outfitChips .chip").forEach((b, i) => b.setAttribute("aria-pressed", i === state.outfit));
+  document.querySelectorAll("#weaponChips .chip").forEach((b, i) => b.setAttribute("aria-pressed", i === state.weapon));
+  document.getElementById("code").textContent =
+    "-- Y phục: " + o.name + " (hướng nhìn xuống)\n" + luaBlock("outfit_" + o.id, o.rows) +
+    "\n\n-- Binh khí: " + w.name + " (điểm cầm: hàng " + (w.grip[0] + 1) + ", cột " + (w.grip[1] + 1) + ")\n" + luaBlock("weapon_" + w.id, w.rows);
+}
+
+function chip(item, onClick) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "chip"; b.id = "chip-" + item.id;
+  const c = document.createElement("canvas");
+  drawSingle(c, item.rows, 2);
+  c.style.width = "32px"; c.style.height = "32px";
+  const t = document.createElement("span"); t.textContent = item.name;
+  b.append(c, t); b.addEventListener("click", onClick);
+  return b;
+}
+
+function card(item, extra, onClick) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "card"; b.id = "card-" + item.id;
+  const art = document.createElement("div"); art.className = "art";
+  const c = document.createElement("canvas"); drawSingle(c, item.rows, 6);
+  c.style.width = "96px"; c.style.height = "96px";
+  art.append(c);
+  const h = document.createElement("h3"); h.textContent = item.name;
+  const p = document.createElement("p"); p.textContent = item.desc;
+  b.append(art, h);
+  if (extra) b.append(extra);
+  b.append(p);
+  b.addEventListener("click", onClick);
+  return b;
+}
+
+OUTFITS.forEach((o, i) => {
+  const pick = () => { state.outfit = i; render(); document.querySelector(".stage").scrollIntoView({ behavior: "smooth", block: "start" }); };
+  document.getElementById("outfitChips").append(chip(o, () => { state.outfit = i; render(); }));
+  const sw = document.createElement("div"); sw.className = "swatches";
+  usedColors(o.rows).forEach(ch => { const s = document.createElement("i"); s.style.background = PAL[ch]; sw.append(s); });
+  document.getElementById("outfitGrid").append(card(o, sw, pick));
+});
+WEAPONS.forEach((w, i) => {
+  const pick = () => { state.weapon = i; render(); document.querySelector(".stage").scrollIntoView({ behavior: "smooth", block: "start" }); };
+  document.getElementById("weaponChips").append(chip(w, () => { state.weapon = i; render(); }));
+  const tag = document.createElement("span"); tag.className = "tag " + w.kind; tag.textContent = w.kindName;
+  document.getElementById("weaponGrid").append(card(w, tag, pick));
+});
+document.querySelectorAll("#modeSeg .chip").forEach(b => b.addEventListener("click", () => { state.mode = b.dataset.mode; render(); }));
+document.querySelectorAll("#sizeSeg .chip").forEach(b => b.addEventListener("click", () => { state.size = Number(b.dataset.size); render(); }));
+
+const CANVASES = [["big", 6], ["x4", 4], ["x1", 1]].map(([id, s]) => {
+  const c = document.getElementById(id);
+  c.width = BW * s; c.height = BH * s;
+  return [c, s];
+});
+function drawAll(t) { for (const [c, s] of CANVASES) drawScene(c, s, t); }
+render();
+drawAll(0);
+if (!REDUCE) {
+  const loop = ts => { drawAll(ts / 1000); requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+}
+</script>

@@ -1,0 +1,603 @@
+<title>Phủ Pháp Tu Tiên Lộ</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=VT323&family=Be+Vietnam+Pro:wght@400;500;600&display=swap">
+<style>
+/* Layout: a game-screen stage on top (160x96 game pixels, upscaled), then five skill cards ordered weak to strong. Single dark look from the game palette. */
+:root {
+  color-scheme: dark;
+  --bg: #141523;
+  --panel: #1d2033;
+  --panel-2: #262a42;
+  --line: #333c57;
+  --fg: #f4f4f4;
+  --muted: #94b0c2;
+  --accent: #73eff7;
+  --gold: #ffcd75;
+  --red: #ef7d57;
+  --font-pixel: "VT323", ui-monospace, "Courier New", monospace;
+  --font-body: "Be Vietnam Pro", system-ui, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.55; }
+.wrap {
+  max-width: 1080px; margin: 0 auto; padding-block: 32px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 36px;
+}
+h1, h2, h3 { font-family: var(--font-pixel); font-weight: 400; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(40px, 7vw, 64px); line-height: 1; color: var(--gold); }
+.eyebrow { font-family: var(--font-pixel); font-size: 20px; color: var(--accent); letter-spacing: 1px; text-transform: uppercase; }
+.lede { color: var(--muted); max-width: 65ch; margin: 12px 0 0; }
+
+.stage { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 20px; display: grid; gap: 16px; }
+.screen-wrap { display: grid; justify-items: center; }
+#screen {
+  width: 100%; max-width: 800px; aspect-ratio: 160 / 96; height: auto;
+  image-rendering: pixelated; image-rendering: crisp-edges;
+  border: 1px solid var(--line); border-radius: 4px; background: #1a1c2c; display: block;
+}
+.now { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: end; justify-content: space-between; }
+.now h2 { font-size: 36px; line-height: 1; color: var(--gold); }
+.now .sub { color: var(--muted); font-size: 13.5px; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.controls .label { color: var(--muted); font-size: 13px; margin-right: 2px; }
+.btn {
+  background: var(--panel-2); color: var(--fg); border: 1px solid var(--line); border-radius: 4px;
+  padding: 6px 12px; font: 500 13px/1.2 var(--font-body); cursor: pointer;
+}
+.btn:hover { border-color: var(--muted); }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.btn.primary { border-color: var(--gold); color: var(--gold); }
+
+.skills { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 12px; }
+.card {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 14px;
+  display: grid; gap: 10px; align-content: start; text-align: left; color: var(--fg); font: inherit; cursor: pointer;
+}
+.card:hover { border-color: var(--muted); }
+.card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.card[aria-pressed="true"] { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+.tier { display: flex; align-items: center; justify-content: space-between; }
+.tier span { font-family: var(--font-pixel); font-size: 19px; color: var(--muted); line-height: 1; }
+.pips { display: flex; gap: 3px; }
+.pips i { width: 9px; height: 9px; background: var(--line); }
+.pips i.on { background: var(--accent); }
+.card h3 { font-size: 27px; line-height: 1; }
+.card .realm { font-size: 12.5px; color: var(--gold); }
+.card p { margin: 0; color: var(--muted); font-size: 13.5px; }
+dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: 12.5px; }
+dt { color: var(--muted); }
+dd { margin: 0; font-variant-numeric: tabular-nums; }
+
+.note { color: var(--muted); font-size: 13.5px; max-width: 72ch; border-left: 2px solid var(--line); padding-left: 14px; display: grid; gap: 6px; }
+.note b { color: var(--fg); font-weight: 600; }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Binh khí: Chiến phủ</div>
+    <h1>Phủ Pháp</h1>
+    <p class="lede">Năm chiêu rìu từ yếu đến mạnh, mở dần theo cảnh giới. Rìu chậm hơn kiếm nhưng đánh nặng, làm vỡ giáp và rung đất. Khung xem dựng đúng độ phân giải game rồi phóng to, nên pixel bạn thấy là pixel thật trên máy. Bấm một chiêu để xem, chỉnh tốc độ chậm để soi từng khung.</p>
+  </header>
+
+  <section class="stage" aria-label="Xem chiêu thức">
+    <div class="screen-wrap"><canvas id="screen" width="160" height="96"></canvas></div>
+    <div class="now">
+      <div>
+        <h2 id="nowName"></h2>
+        <div class="sub" id="nowSub"></div>
+      </div>
+      <div class="controls">
+        <button type="button" class="btn primary" id="replay">Phát lại</button>
+        <span class="label">Tốc độ</span>
+        <button type="button" class="btn" id="speed-1" data-speed="1">1×</button>
+        <button type="button" class="btn" id="speed-05" data-speed="0.5">0.5×</button>
+        <button type="button" class="btn" id="speed-025" data-speed="0.25">0.25×</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="skills" id="skills" aria-label="Danh sách chiêu"></section>
+
+  <div class="note">
+    <div><b>Sát thương</b> tính theo chỉ số công (atk) của cảnh giới trong <code>realms.lua</code>. Số bay lên trong khung xem dùng atk của cảnh giới mở khóa chiêu đó.</div>
+    <div><b>Gợi ý nút trên Brick:</b> A bổ thường (Khai Sơn Phủ), X Phi Phủ Hồi Toàn, Y Liệt Địa Trảm, L Toàn Phong Phủ, giữ L+R để tung Bàn Cổ Khai Thiên.</div>
+    <div><b>Hiệu năng:</b> chiêu nặng nhất (Bàn Cổ) vẽ một pháp tướng rìu phóng to ×3 cùng khoảng 100 hạt bụi và đá, đều là sprite nhỏ, không dùng shader. Rìu khổng lồ cố ý thô pixel vì là hư ảnh.</div>
+  </div>
+</div>
+
+<script>
+// Palette copied from src/core/palette.lua
+const PAL = {
+  k:"#1a1c2c", n:"#333c57", E:"#566c86", e:"#94b0c2", w:"#f4f4f4", r:"#b13e53", R:"#6e2639",
+  o:"#ef7d57", y:"#ffcd75", g:"#a7f070", G:"#38b764", D:"#257179", C:"#73eff7", c:"#41a6f6",
+  u:"#3b5dc9", U:"#29366f", p:"#5d275d", s:"#f2c79a", S:"#c98a5e", b:"#8a5a3b", B:"#4e3227"
+};
+
+// Sprites (same text format as src/data/sprites.lua)
+const SWORD = [ // axe (Chiến phủ): head on top, blade edge faces right; pivot = handle grip (col 7, row 12)
+  "......kkk.......",
+  "......kbkkkk....",
+  "......kbkeeEk...",
+  "......kbkeeeEk..",
+  "......kbkeeeewk.",
+  "......kbkeeeewk.",
+  "......kbkeeeEk..",
+  "......kbkeeEk...",
+  "......kbkkkk....",
+  "......kbk.......",
+  "......kbk.......",
+  "......kBk.......",
+  "......kbk.......",
+  "......kBk.......",
+  "......kbk.......",
+  "......kkk.......",
+];
+const HERO = [ // hero_side_1 from sprites.lua, facing right
+  "................",
+  ".....kkkk.......",
+  "....knnnnk......",
+  "...kknnnnkk.....",
+  "..knnnnnnnnk....",
+  "..knnnnnnssk....",
+  "..knnnnssksk....",
+  "..knnnsssssk....",
+  "...knnssssk.....",
+  "...kwwuwwk......",
+  "...kwwuwwsk.....",
+  "...kwwwwwwk.....",
+  "...kUUUUUUk.....",
+  "...kwwweewk.....",
+  "....kBBkBBk.....",
+  "....kkk.kkk.....",
+];
+const SLIME = [
+  "................",
+  "................",
+  "................",
+  "................",
+  "................",
+  "......kkkk......",
+  "....kkccuukk....",
+  "...kcwcuuuuuk...",
+  "..kcwwuuuuuuuk..",
+  "..kuuwkuuwkuuk..",
+  "..kuuuuuuuuuuk..",
+  "..kUuuuuuuuuUk..",
+  "...kUUuuuuUUk...",
+  "....kkkkkkkk....",
+  "................",
+  "................",
+];
+const GRASS = [
+  "GGGGGGGGGGGGGGGG","GGGGGGGGGGGGGgGG","GGgGGGGGGGGGGDGG","GGDGGGGGGGGGGGGG",
+  "GGGGGGGGgGGGGGGG","GGGGGGGgDgGGGGGG","GGGGGGGGGGGGGGGG","GgGGGGGGGGGGGGGG",
+  "GDGGGGGGGGGGgGGG","GGGGGGGGGGGGDGGG","GGGGGgGGGGGGGGGG","GGGGgDgGGGGGGGGG",
+  "GGGGGGGGGGGGGGGG","GGGGGGGGGGGgGGGG","GGGGGGGGGGgDgGGG","GGGGGGGGGGGGGGGG",
+];
+
+function makeSprite(rows, remap) {
+  const c = document.createElement("canvas");
+  c.width = rows[0].length; c.height = rows.length;
+  const x = c.getContext("2d");
+  rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) {
+    let ch = r[i]; if (ch === ".") continue;
+    if (remap) ch = remap(ch);
+    x.fillStyle = PAL[ch]; x.fillRect(i, j, 1, 1);
+  }});
+  return c;
+}
+const IMG = {
+  sword: makeSprite(SWORD),
+  swordGhost: makeSprite(SWORD, ch => ch === "k" ? "o" : "y"),   // golden spirit axe
+  swordWhite: makeSprite(SWORD, () => "w"),
+  hero: makeSprite(HERO),
+  slime: makeSprite(SLIME),
+  slimeWhite: makeSprite(SLIME, () => "w"),
+};
+
+// Tiny 3x5 digit font for damage numbers
+const DIGITS = ["111101101101111","010110010010111","111001111100111","111001111001111","101101111001001",
+                "111100111001111","111100111101111","111001001001001","111101111101111","111101111001111"];
+
+// ---------- scene constants (game pixels) ----------
+const W = 160, H = 96;
+const HX = 20, HY = 40;                  // hero sprite top-left
+const HC = { x: 26, y: 48 };             // hero body center
+const IDLE = { x: HX + 15, y: HY + 12 }; // sword pivot when idle (handle grip)
+const SLIME_C = { x: 8, y: 9 };          // slime body center inside its sprite
+
+const cv = document.getElementById("screen");
+const ctx = cv.getContext("2d");
+ctx.imageSmoothingEnabled = false;
+
+// Grass background, a bit larger than the screen so shake never shows an edge
+const BG = document.createElement("canvas");
+BG.width = W + 16; BG.height = H + 16;
+{
+  const b = BG.getContext("2d"), tile = makeSprite(GRASS);
+  for (let y = 0; y < BG.height; y += 16) for (let x = 0; x < BG.width; x += 16) b.drawImage(tile, x, y);
+  b.fillStyle = "rgba(26,28,44,.25)"; b.fillRect(0, 0, BG.width, BG.height); // tone down so effects read better
+}
+
+// ---------- helpers ----------
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, p) => a + (b - a) * p;
+const easeOut = p => 1 - (1 - p) * (1 - p);
+const easeIn = p => p * p;
+const easeInOut = p => p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const rnd = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const rad = d => d * Math.PI / 180;
+const dirOf = deg => ({ x: Math.sin(rad(deg)), y: -Math.cos(rad(deg)) }); // 0 = tip up, 90 = tip right
+
+function px(x, y, color, a = 1) {
+  ctx.globalAlpha = a; ctx.fillStyle = PAL[color] || color;
+  ctx.fillRect(Math.round(x), Math.round(y), 1, 1); ctx.globalAlpha = 1;
+}
+function drawSword(x, y, deg, img = IMG.sword, a = 1, k = 1) {
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(rad(deg));
+  if (k !== 1) ctx.scale(k, k);
+  ctx.drawImage(img, -7, -12);  // pivot = handle grip (col 7, row 12)
+  ctx.restore();
+}
+function idleSword(t) {
+  const bob = Math.round(Math.sin(t * 2.4) * 1.5);
+  ctx.fillStyle = "rgba(26,28,44,.45)";
+  ctx.fillRect(IDLE.x - 2, HY + 16, 5 + bob, 1);
+  drawSword(IDLE.x, IDLE.y + bob, 0);
+}
+function ring(cx, cy, r, color, a = 1, step = 6, phase = 0) {
+  const n = Math.max(8, Math.round(2 * Math.PI * r / step * 3));
+  for (let i = 0; i < n; i++) {
+    const ang = phase + i / n * Math.PI * 2;
+    px(cx + Math.cos(ang) * r, cy + Math.sin(ang) * r, color, a);
+  }
+}
+function drawNumber(n, x, y, color) {
+  const s = String(n);
+  let cx = Math.round(x - (s.length * 4 - 1) / 2);
+  for (const ch of s) {
+    const g = DIGITS[+ch];
+    for (let j = 0; j < 5; j++) for (let i = 0; i < 3; i++) if (g[j * 3 + i] === "1") {
+      ctx.fillStyle = PAL.k; ctx.fillRect(cx + i + 1, Math.round(y) + j + 1, 1, 1);
+    }
+    for (let j = 0; j < 5; j++) for (let i = 0; i < 3; i++) if (g[j * 3 + i] === "1") {
+      ctx.fillStyle = PAL[color]; ctx.fillRect(cx + i, Math.round(y) + j, 1, 1);
+    }
+    cx += 4;
+  }
+}
+function burst(x, y, p, n, speed, colors, seed) {
+  if (p <= 0 || p >= 1) return;
+  for (let i = 0; i < n; i++) {
+    const ang = rnd(seed + i) * Math.PI * 2, sp = speed * (0.5 + rnd(seed + i + 40) / 2);
+    px(x + Math.cos(ang) * sp * p, y + Math.sin(ang) * sp * p, colors[i % colors.length], 1 - p);
+  }
+}
+
+// ---------- skills ----------
+// Each skill: enemies (top-left + optional path), hits [{e, t, dmg, kx, ky, hop}], draw(t) for the axe + effects.
+const AIR = { x: 0, y: 0 };
+function dust(x, y, p, n, seed) { burst(x, y, p, n, 8, ["e", "s", "S", "w"], seed); }
+function shards(x, y, p, seed) { burst(x, y, p, 5, 10, ["E", "e", "E"], seed); } // broken armor pieces
+function crackFrom(x, y, deg, len, a, seed) {
+  // jagged crack in the floor: dark line with a glowing core
+  const v = dirOf(deg);
+  for (let i = 0; i < len; i++) {
+    const j = Math.round((rnd(seed + i) - .5) * 2);
+    const cx = x + v.x * i + (v.y !== 0 ? j : 0), cy = y + v.y * i + (v.x !== 0 ? j : 0);
+    px(cx, cy, "k", a); px(cx + 1, cy, "B", a * 0.8);
+    if (i % 3 === 0) px(cx, cy, rnd(seed + i * 3) > .5 ? "o" : "y", a);
+  }
+}
+function rock(x, y, p) {
+  if (p <= 0 || p >= 1) return;
+  const h = Math.sin(Math.PI * p) * 9;
+  px(x, y - h, "b"); px(x + 1, y - h, "S"); px(x, y - h + 1, "B"); px(x + 1, y - h + 1, "b");
+}
+
+const SKILLS = [
+  {
+    id: "khaison", name: "Khai Sơn Phủ", tier: 1, realm: "Luyện Khí tầng 1", atk: 1,
+    cost: "0", cd: "0.7 giây", dmg: "2× atk, giảm giáp", range: "14 px (gần 1 ô)",
+    desc: "Đòn đánh thường. Giơ rìu ra sau rồi bổ mạnh xuống trước mặt, đất tung bụi, giáp địch vỡ vụn.",
+    duration: 1.2,
+    enemies: [{ x: 42, y: 41 }],
+    hits: [{ e: 0, t: 0.42, dmg: 2, kx: 4, ky: 0 }],
+    shake: t => (t > 0.42 && t < 0.55 ? 1 : 0),
+    draw(t) {
+      const P = { x: HX + 18, y: HY + 8 };
+      let x, y, a;
+      if (t < 0.3) { const p = easeOut(seg(t, 0, 0.3)); x = lerp(IDLE.x, P.x, p); y = lerp(IDLE.y, P.y, p); a = lerp(0, -70, p); }
+      else if (t < 0.42) {
+        x = P.x; y = P.y; a = lerp(-70, 100, easeIn(seg(t, 0.3, 0.42)));
+        for (let k = 1; k <= 2; k++) drawSword(x, y, a - k * 22, IMG.swordGhost, 0.35 / k); // motion smear
+      }
+      else if (t < 0.7) { x = P.x; y = P.y; a = 100; }
+      else if (t < 1.0) { const p = easeInOut(seg(t, 0.7, 1.0)); x = lerp(P.x, IDLE.x, p); y = lerp(P.y, IDLE.y, p); a = lerp(100, 360, p); }
+      else return idleSword(t);
+      if (t >= 0.42) {
+        const q = seg(t, 0.42, 0.9);
+        crackFrom(46, 57, 100, 8, 1 - q, 5); crackFrom(46, 57, 60, 6, 1 - q, 9);
+        dust(46, 57, seg(t, 0.42, 0.75), 10, 1);
+        shards(50, 50, seg(t, 0.42, 0.7), 20);
+      }
+      drawSword(x, y, a);
+    },
+  },
+  {
+    id: "phiphu", name: "Phi Phủ Hồi Toàn", tier: 2, realm: "Luyện Khí tầng 4", atk: 1,
+    cost: "2 linh khí", cd: "1.5 giây", dmg: "2× atk mỗi mục tiêu, tối đa 3", range: "90 px, bay vòng cung",
+    desc: "Ném rìu xoay tít bay theo vòng cung ra xa rồi vòng về tay, chém mọi thứ trên đường bay.",
+    duration: 1.6,
+    enemies: [{ x: 74, y: 17 }, { x: 116, y: 39 }, { x: 74, y: 61 }],
+    hits: [{ e: 0, t: 0.475, dmg: 2, kx: 0, ky: -4 }, { e: 1, t: 0.75, dmg: 2, kx: 5, ky: 0 }, { e: 2, t: 1.025, dmg: 2, kx: 0, ky: 4 }],
+    draw(t) {
+      const L = { x: HX + 16, y: HY + 9 }, F = { x: 124, y: 48 }, C1 = { x: 84, y: 4 }, C2 = { x: 84, y: 92 };
+      const bez = (a, c, b, u) => ({ x: (1 - u) * (1 - u) * a.x + 2 * (1 - u) * u * c.x + u * u * b.x, y: (1 - u) * (1 - u) * a.y + 2 * (1 - u) * u * c.y + u * u * b.y });
+      const SPIN = 1300, a1 = ((1.3 - 0.2) * SPIN) % 360;
+      const pos = tt => {
+        if (tt < 0.2) { const p = easeOut(seg(tt, 0, 0.2)); return [lerp(IDLE.x, L.x, p), lerp(IDLE.y, L.y, p), lerp(0, -40, p)]; }
+        if (tt < 0.75) { const q = bez(L, C1, F, seg(tt, 0.2, 0.75)); return [q.x, q.y, -40 + (tt - 0.2) * SPIN]; }
+        if (tt < 1.3) { const q = bez(F, C2, L, seg(tt, 0.75, 1.3)); return [q.x, q.y, -40 + (tt - 0.2) * SPIN]; }
+        if (tt < 1.5) { const p = easeOut(seg(tt, 1.3, 1.5)); return [lerp(L.x, IDLE.x, p), lerp(L.y, IDLE.y, p), lerp(a1 - 40, 360, p)]; }
+        return null;
+      };
+      const cur = pos(t);
+      if (!cur) return idleSword(t);
+      if (t > 0.22 && t < 1.3) for (let i = 2; i >= 1; i--) {
+        const g = pos(t - i * 0.02); if (g) drawSword(g[0], g[1], g[2], IMG.swordGhost, 0.45 - i * 0.15);
+      }
+      this.hits.forEach((h, k) => {
+        const e = this.enemies[h.e];
+        if (t >= h.t) shards(e.x + 8, e.y + 8, seg(t, h.t, h.t + 0.3), 30 + k * 7);
+      });
+      drawSword(cur[0], cur[1], cur[2]);
+    },
+  },
+  {
+    id: "lietdia", name: "Liệt Địa Trảm", tier: 3, realm: "Luyện Khí tầng 7", atk: 2,
+    cost: "4 linh khí", cd: "3 giây", dmg: "3× atk, hất tung", range: "Đường thẳng 100 px",
+    desc: "Nhảy bổ rìu xuống đất. Một vết nứt nham thạch chạy thẳng về trước, đá bắn lên hất tung quái trên đường.",
+    duration: 1.9,
+    enemies: [{ x: 64, y: 46 }, { x: 92, y: 45 }, { x: 120, y: 47 }],
+    hits: [
+      { e: 0, t: 0.47 + (72 - 44) / 220, dmg: 6, kx: 3, ky: 0, hop: 9 },
+      { e: 1, t: 0.47 + (100 - 44) / 220, dmg: 6, kx: 3, ky: 0, hop: 9 },
+      { e: 2, t: 0.47 + (128 - 44) / 220, dmg: 6, kx: 3, ky: 0, hop: 9 },
+    ],
+    shake: t => (t > 0.47 && t < 0.7 ? 1 : 0),
+    draw(t) {
+      const UP = { x: HX + 12, y: HY - 2 }, DOWN = { x: HX + 20, y: HY + 10 }, Y = 56;
+      // fissure runs forward after impact
+      if (t >= 0.47) {
+        const xf = Math.min(150, 44 + (t - 0.47) * 220), a = 1 - seg(t, 1.4, 1.9);
+        for (let x = 44; x < xf; x++) {
+          const yy = Y + Math.round((rnd(x) - .5) * 3);
+          px(x, yy, "k", a); px(x, yy + 1, "B", a * 0.7);
+          if ((x + Math.floor(t * 20)) % 4 === 0) px(x, yy, x % 3 ? "o" : "y", a);
+        }
+        for (let x = 50; x < 150; x += 12) { const t0 = 0.47 + (x - 44) / 220; rock(x, Y - 1, seg(t, t0, t0 + 0.4)); rock(x + 4, Y, seg(t, t0 + 0.05, t0 + 0.45)); }
+        dust(46, Y, seg(t, 0.47, 0.85), 12, 3);
+      }
+      let x, y, a;
+      if (t < 0.35) {
+        const p = easeOut(seg(t, 0, 0.35)); x = lerp(IDLE.x, UP.x, p); y = lerp(IDLE.y, UP.y, p); a = lerp(0, -30, p);
+        for (let i = 0; i < 6; i++) { const ang = t * 10 + i, r = 10 - p * 6; px(x + Math.cos(ang) * r, y - 8 + Math.sin(ang) * r, i % 2 ? "o" : "y"); }
+      }
+      else if (t < 0.47) { const p = easeIn(seg(t, 0.35, 0.47)); x = lerp(UP.x, DOWN.x, p); y = lerp(UP.y, DOWN.y, p); a = lerp(-30, 110, p);
+        drawSword(x, y, a - 25, IMG.swordGhost, 0.3); }
+      else if (t < 1.1) { x = DOWN.x; y = DOWN.y; a = 110; }
+      else if (t < 1.4) { const p = easeInOut(seg(t, 1.1, 1.4)); x = lerp(DOWN.x, IDLE.x, p); y = lerp(DOWN.y, IDLE.y, p); a = lerp(110, 360, p); }
+      else return idleSword(t);
+      drawSword(x, y, a);
+    },
+  },
+  {
+    id: "toanphong", name: "Toàn Phong Phủ", tier: 4, realm: "Trúc Cơ sơ kỳ", atk: 4,
+    cost: "6 linh khí", cd: "7 giây", dmg: "1× atk mỗi vòng quét", range: "Quanh người, bán kính 22 px",
+    desc: "Rìu quay vòng quanh người như lốc xoáy trong 2 giây, mỗi vòng quét trúng mọi quái đứng gần.",
+    duration: 3.1,
+    enemies: [{ x: 42, y: 31 }, { x: 32, y: 61 }, { x: 0, y: 24 }],
+    hits: [], // filled in by setup()
+    setup() {
+      const OMEGA = 9, PHI0 = -Math.PI / 2;
+      this.OMEGA = OMEGA; this.PHI0 = PHI0;
+      this.enemies.forEach((e, k) => {
+        const cx = e.x + SLIME_C.x, cy = e.y + SLIME_C.y;
+        let th = Math.atan2(cy - HC.y, cx - HC.x);
+        while (th < PHI0) th += Math.PI * 2;
+        const d = Math.hypot(cx - HC.x, cy - HC.y) || 1;
+        for (let n = 0; n < 6; n++) {
+          const t = 0.3 + (th - PHI0 + n * Math.PI * 2) / OMEGA;
+          if (t > 2.4) break;
+          this.hits.push({ e: k, t, dmg: 4, kx: (cx - HC.x) / d * 2, ky: (cy - HC.y) / d * 2 });
+        }
+      });
+    },
+    shake: t => (t > 0.3 && t < 2.4 && Math.floor(t * 12) % 3 === 0 ? 1 : 0),
+    draw(t) {
+      if (t < 0.3) { const p = easeOut(seg(t, 0, 0.3)); drawSword(lerp(IDLE.x, HC.x, p), lerp(IDLE.y, HC.y - 14, p), 0); return; }
+      if (t >= 2.4) {
+        if (t < 2.75) { const p = easeOut(seg(t, 2.4, 2.75)); drawSword(lerp(HC.x, IDLE.x, p), lerp(HC.y - 12, IDLE.y, p), lerp(0, 360, p)); }
+        else idleSword(t);
+        return;
+      }
+      const R = 12, phi = this.PHI0 + (t - 0.3) * this.OMEGA;
+      // whirlwind: dust ring on the floor + smear behind the head
+      for (let i = 0; i < 24; i++) {
+        const ang = i / 24 * Math.PI * 2 + t * 3;
+        px(HC.x + Math.cos(ang) * 23, HC.y + 2 + Math.sin(ang) * 20, i % 3 ? "e" : "s", 0.35);
+      }
+      for (let k = 1; k <= 12; k++) {
+        const ang = phi - k * 0.1;
+        for (let r = 17; r <= 21; r++) px(HC.x + Math.cos(ang) * r, HC.y + Math.sin(ang) * r, r === 21 ? "y" : "w", 0.6 - k * 0.045);
+      }
+      drawSword(HC.x + Math.cos(phi) * R, HC.y + Math.sin(phi) * R, phi * 180 / Math.PI + 90);
+      this.hits.forEach((h, k) => { if (t >= h.t && t < h.t + 0.3) { const p = enemyPos(this, h.e, h.t); shards(p.x + 8, p.y + 8, seg(t, h.t, h.t + 0.3), 40 + k * 5); } });
+    },
+  },
+  {
+    id: "banco", name: "Bàn Cổ Khai Thiên", tier: 5, realm: "Kim Đan sơ kỳ", atk: 5,
+    cost: "Toàn bộ linh khí (tối thiểu 20)", cd: "30 giây", dmg: "6× atk, phá toàn bộ giáp", range: "Vùng tròn bán kính 30 px",
+    desc: "Tuyệt kỹ. Rìu bay lên trời hóa thành pháp tướng khổng lồ, bổ thẳng xuống xẻ toang mặt đất.",
+    duration: 4.2,
+    enemies: [{ x: 84, y: 31 }, { x: 116, y: 33 }, { x: 88, y: 57 }, { x: 118, y: 55 }],
+    hits: [],
+    setup() {
+      const TC = { x: 108, y: 52 };
+      this.TC = TC;
+      this.enemies.forEach((e, k) => {
+        const cx = e.x + SLIME_C.x, cy = e.y + SLIME_C.y, d = Math.hypot(cx - TC.x, cy - TC.y) || 1;
+        this.hits.push({ e: k, t: 1.67, dmg: 30, kx: (cx - TC.x) / d * 14, ky: (cy - TC.y) / d * 10, hop: 10 });
+      });
+    },
+    shake(t) {
+      if (t > 1.3 && t < 1.55) return 1;
+      if (t > 1.67 && t < 2.1) return 2;
+      return 0;
+    },
+    under(t) {
+      const dark = t < 0.6 ? seg(t, 0, 0.6) : t < 3.2 ? 1 : 1 - seg(t, 3.2, 3.7);
+      if (dark > 0) { ctx.fillStyle = `rgba(26,28,44,${0.5 * dark})`; ctx.fillRect(-8, -8, W + 16, H + 16); }
+      if (t >= 1.67) { // cracks radiating from the impact
+        const TC = this.TC, grow = easeOut(seg(t, 1.67, 1.95)), a = 1 - seg(t, 2.9, 3.6);
+        [10, 60, 130, 190, 245, 300].forEach((deg, i) => crackFrom(TC.x, TC.y, deg, Math.round((26 + i % 3 * 8) * grow), a, i * 31));
+      }
+    },
+    draw(t) {
+      const TC = this.TC, G = { x: TC.x + 12, yTop: -22, yHit: TC.y - 30 }, K = 3;
+      // hero aura while channeling
+      if (t < 3.2) for (let i = 0; i < 6; i++) {
+        const p = (t * 0.9 + i / 6) % 1;
+        px(HX + 3 + rnd(i + 5) * 10, HY + 15 - p * 18, i % 2 ? "o" : "y", 1 - p);
+      }
+      // the real axe leaves for the sky and comes back
+      if (t < 0.6) drawSword(IDLE.x, lerp(IDLE.y, -16, easeIn(seg(t, 0, 0.6))), 0);
+      else if (t >= 3.4 && t < 4.0) drawSword(IDLE.x, lerp(-16, IDLE.y, easeOut(seg(t, 3.4, 4.0))), 0);
+      else if (t >= 4.0) idleSword(t);
+      // giant spirit axe (blade down)
+      if (t >= 0.6 && t < 2.9) {
+        let y = G.yTop, a = 0.9;
+        if (t < 1.3) { a = 0.9 * seg(t, 0.6, 1.3); y = lerp(G.yTop - 10, G.yTop, easeOut(seg(t, 0.6, 1.3))); }
+        else if (t < 1.55) y = G.yTop;
+        else if (t < 1.67) y = lerp(G.yTop, G.yHit, easeIn(seg(t, 1.55, 1.67)));
+        else { y = G.yHit; a = 0.9 * (1 - seg(t, 2.4, 2.9)); }
+        if (t < 1.55) for (let i = 0; i < 10; i++) { // energy gathering into the head
+          const p = (t * 1.2 + i / 10) % 1, ang = rnd(i + 3) * Math.PI * 2, r = 30 * (1 - p);
+          px(G.x - 12 + Math.cos(ang) * r, y + 20 + Math.sin(ang) * r, i % 2 ? "y" : "w", p);
+        }
+        if (t >= 1.55 && t < 1.67) for (let k = 1; k <= 3; k++) drawSword(G.x, y - k * 8, 180, IMG.swordGhost, 0.25, K);
+        drawSword(G.x, y, 180, IMG.swordGhost, a, K);
+        if (t >= 2.4) burst(G.x - 12, G.yHit + 18, seg(t, 2.4, 2.9), 14, 18, ["y", "o", "w"], 90);
+      }
+      if (t >= 1.67) {
+        dust(TC.x, TC.y, seg(t, 1.67, 2.2), 16, 50);
+        burst(TC.x, TC.y, seg(t, 1.67, 2.1), 10, 26, ["b", "S", "B"], 60);
+      }
+    },
+    over(t) {
+      if (t >= 1.67 && t < 2.05) {
+        const p = seg(t, 1.67, 2.05), TC = this.TC;
+        ring(TC.x, TC.y, 6 + p * 60, "y", 1 - p, 4);
+        ring(TC.x, TC.y, 3 + p * 44, "w", 1 - p, 4);
+        ctx.fillStyle = `rgba(244,244,244,${0.7 * (1 - p)})`; ctx.fillRect(-8, -8, W + 16, H + 16);
+      }
+    },
+  },
+];
+
+SKILLS.forEach(s => s.setup && s.setup());
+
+// ---------- frame ----------
+function enemyPos(skill, i, t) {
+  const e = skill.enemies[i], base = e.path ? e.path(t) : { x: e.x, y: e.y };
+  let kx = 0, ky = 0, flash = false;
+  for (const h of skill.hits) if (h.e === i && t >= h.t) {
+    const p = easeOut(seg(t, h.t, h.t + 0.2));
+    kx += h.kx * p; ky += h.ky * p;
+    if (t < h.t + 0.1) flash = true;
+    if (h.hop) ky -= Math.sin(Math.PI * seg(t, h.t, h.t + 0.4)) * h.hop;
+  }
+  return { x: base.x + kx, y: base.y + ky, flash };
+}
+
+function frame(skill, t) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const sh = skill.shake ? skill.shake(t) : 0;
+  if (sh) ctx.translate(Math.round((rnd(Math.floor(t * 30)) - .5) * 2 * sh), Math.round((rnd(Math.floor(t * 30) + 9) - .5) * 2 * sh));
+  ctx.drawImage(BG, -8, -8);
+  if (skill.under) skill.under(t);
+
+  // enemies + hero, sorted by y so lower things draw in front
+  const actors = skill.enemies.map((_, i) => { const p = enemyPos(skill, i, t); return { y: p.y + 13, draw: () => {
+    ctx.fillStyle = "rgba(26,28,44,.35)"; ctx.fillRect(Math.round(p.x) + 4, Math.round(p.y) + 13, 8, 1);
+    ctx.drawImage(p.flash ? IMG.slimeWhite : IMG.slime, Math.round(p.x), Math.round(p.y));
+  }}; });
+  actors.push({ y: HY + 15, draw: () => {
+    ctx.fillStyle = "rgba(26,28,44,.35)"; ctx.fillRect(HX + 4, HY + 15, 8, 1);
+    ctx.drawImage(IMG.hero, HX, HY);
+  }});
+  actors.sort((a, b) => a.y - b.y).forEach(a => a.draw());
+
+  skill.draw(t);
+
+  // damage numbers
+  skill.hits.forEach((h, k) => {
+    if (t < h.t || t > h.t + 0.7) return;
+    const p = enemyPos(skill, h.e, h.t + 0.2), q = seg(t, h.t, h.t + 0.7);
+    drawNumber(h.dmg, p.x + SLIME_C.x + ((k * 5) % 9) - 4, p.y - 2 - q * 10, h.dmg >= 20 ? "y" : "w");
+  });
+  if (skill.over) skill.over(t);
+}
+
+// ---------- UI ----------
+const state = { skill: 0, speed: 1, start: performance.now() };
+const PAUSE = 0.7; // seconds of idle between loops
+
+function renderCards() {
+  const box = document.getElementById("skills");
+  SKILLS.forEach((s, i) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "card"; b.id = "skill-" + s.id;
+    b.innerHTML = `
+      <div class="tier"><span>Bậc ${s.tier}</span><div class="pips">${[1,2,3,4,5].map(n => `<i class="${n <= s.tier ? "on" : ""}"></i>`).join("")}</div></div>
+      <h3></h3><div class="realm"></div><p></p>
+      <dl><dt>Tiêu hao</dt><dd></dd><dt>Hồi chiêu</dt><dd></dd><dt>Sát thương</dt><dd></dd><dt>Tầm</dt><dd></dd></dl>`;
+    b.querySelector("h3").textContent = s.name;
+    b.querySelector(".realm").textContent = "Mở khóa: " + s.realm;
+    b.querySelector("p").textContent = s.desc;
+    const dd = b.querySelectorAll("dd");
+    [s.cost, s.cd, s.dmg, s.range].forEach((v, k) => dd[k].textContent = v);
+    b.addEventListener("click", () => { state.skill = i; restart(); });
+    box.append(b);
+  });
+}
+function restart() {
+  state.start = performance.now();
+  const s = SKILLS[state.skill];
+  document.getElementById("nowName").textContent = s.name;
+  document.getElementById("nowSub").textContent = `Bậc ${s.tier} · ${s.realm} · atk ${s.atk}`;
+  document.querySelectorAll(".card").forEach((c, i) => c.setAttribute("aria-pressed", i === state.skill));
+  document.querySelectorAll("[data-speed]").forEach(b => b.setAttribute("aria-pressed", Number(b.dataset.speed) === state.speed));
+}
+document.getElementById("replay").addEventListener("click", restart);
+document.querySelectorAll("[data-speed]").forEach(b => b.addEventListener("click", () => { state.speed = Number(b.dataset.speed); restart(); }));
+
+renderCards();
+restart();
+function loop(now) {
+  const s = SKILLS[state.skill];
+  let t = (now - state.start) / 1000 * state.speed;
+  const total = s.duration + PAUSE;
+  frame(s, t % total); // every skill falls back to the idle sword after its duration
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>

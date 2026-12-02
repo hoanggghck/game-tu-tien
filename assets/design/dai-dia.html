@@ -1,0 +1,1498 @@
+<title>Đại Địa Tu Tiên Lộ</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=VT323&family=Be+Vietnam+Pro:wght@400;500;600&display=swap">
+<style>
+/* Layout: playable game screen (256x192 upscaled) with HUD under it, side column with world/regions, minimap, run bag and stash. Single dark look from the game palette. */
+:root {
+  color-scheme: dark;
+  --bg: #141523; --panel: #1d2033; --panel-2: #262a42; --line: #333c57;
+  --fg: #f4f4f4; --muted: #94b0c2; --accent: #73eff7; --gold: #ffcd75; --red: #ef6f7e;
+  --font-pixel: "VT323", ui-monospace, "Courier New", monospace;
+  --font-body: "Be Vietnam Pro", system-ui, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.5; }
+.wrap {
+  max-width: 1180px; margin: 0 auto; padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 22px;
+}
+h1, h2, h3 { font-family: var(--font-pixel); font-weight: 400; margin: 0; }
+h1 { font-size: clamp(38px, 6vw, 58px); line-height: 1; color: var(--gold); }
+h2 { font-size: 28px; line-height: 1; }
+.eyebrow { font-family: var(--font-pixel); font-size: 20px; color: var(--accent); letter-spacing: 1px; text-transform: uppercase; }
+.lede { color: var(--muted); max-width: 72ch; margin: 10px 0 0; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
+.play { display: grid; gap: 10px; min-width: 0; }
+.screen { position: relative; }
+#game {
+  width: 100%; height: auto; aspect-ratio: 256 / 192; display: block; image-rendering: pixelated; image-rendering: crisp-edges;
+  border: 1px solid var(--line); border-radius: 4px; background: #1a1c2c; outline: none;
+}
+#game:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+#toast { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); max-width: 90%; text-align: center; font-family: var(--font-pixel); font-size: 22px; line-height: 1.1; color: var(--fg); text-shadow: 0 2px 0 #000, 0 0 6px #000; pointer-events: none; }
+#overlay, #loading { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(20, 21, 35, .82); border-radius: 4px; text-align: center; padding: 20px; }
+#overlay > div { display: grid; gap: 10px; max-width: 46ch; justify-items: center; }
+#ovTitle { font-family: var(--font-pixel); font-size: 44px; color: var(--gold); line-height: 1; }
+#ovText { color: var(--fg); margin: 0; }
+#loading { font-family: var(--font-pixel); font-size: 26px; color: var(--muted); }
+.hud { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
+.bar { position: relative; height: 22px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
+.bar .fill { position: absolute; inset: 0 auto 0 0; }
+#hpFill { background: #b8354a; }
+#killFill { background: #2fa0b8; }
+.bar span { position: relative; display: block; text-align: center; font-family: var(--font-pixel); font-size: 19px; line-height: 20px; text-shadow: 0 1px 0 #000; }
+.tick { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--gold); opacity: .8; }
+.bagline { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted); min-height: 20px; }
+.item { display: inline-flex; align-items: center; gap: 6px; color: var(--fg); }
+.item i { width: 9px; height: 9px; border: 1px solid #1b1424; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.pad { display: grid; grid-template-columns: repeat(3, 40px); grid-template-rows: repeat(2, 36px); gap: 4px; }
+.pad button { font-size: 16px; padding: 0; touch-action: none; }
+.pad [data-key="ArrowUp"] { grid-column: 2; }
+.pad [data-key="ArrowLeft"] { grid-column: 1; grid-row: 2; }
+.pad [data-key="ArrowDown"] { grid-column: 2; grid-row: 2; }
+.pad [data-key="ArrowRight"] { grid-column: 3; grid-row: 2; }
+.btn, .pad button, .mapbtn {
+  background: var(--panel-2); color: var(--fg); border: 1px solid var(--line); border-radius: 4px;
+  padding: 7px 12px; font: 500 13px/1.2 var(--font-body); cursor: pointer;
+}
+.btn:hover, .mapbtn:hover { border-color: var(--muted); }
+.btn:focus-visible, .mapbtn:focus-visible, .pad button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn.primary { border-color: var(--gold); color: var(--gold); }
+.btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.hint { color: var(--muted); font-size: 12.5px; }
+.side { display: grid; gap: 14px; min-width: 0; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 14px; display: grid; gap: 10px; }
+.card h3 { font-size: 22px; color: var(--muted); }
+.seedrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.seedrow input { width: 120px; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 5px 8px; font: 18px var(--font-pixel); }
+.region { display: grid; gap: 6px; }
+.region-head { display: flex; gap: 8px; align-items: center; }
+.region-head b { font-family: var(--font-pixel); font-weight: 400; font-size: 21px; }
+.mix { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip { font-size: 11.5px; padding: 0 6px; border-radius: 3px; border: 1px solid currentColor; }
+.maps { display: flex; flex-wrap: wrap; gap: 5px; }
+.mapbtn { min-width: 34px; padding: 5px 8px; font-family: var(--font-pixel); font-size: 18px; }
+.mapbtn.giant { border-color: #f58a2c; }
+.mapbtn.boss { color: #b08ad8; border-color: #7a4fa0; }
+.mapbtn[aria-pressed="true"] { background: var(--gold); color: #1b1424; border-color: var(--gold); }
+#mini { width: 100%; height: auto; image-rendering: pixelated; border: 1px solid var(--line); border-radius: 3px; }
+#mapInfo p { margin: 0 0 4px; font-size: 13px; color: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); }
+.legend i { display: inline-block; width: 8px; height: 8px; margin-right: 4px; }
+@media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); } .hud { grid-template-columns: 1fr; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Bản xem thử · map lớn kiểu survival</div>
+    <h1>Đại Địa</h1>
+    <p class="lede">Mỗi người chơi có một thế giới riêng sinh từ seed: nhiều vùng, mỗi vùng nhiều map cố định. Map là một vùng đất rộng có biên tự nhiên, camera chạy theo nhân vật. Kiếm tự chém quái gần nhất; bạn chỉ di chuyển, nhặt đồ, và tự quyết khi nào rút lui.</p>
+  </header>
+
+  <div class="layout">
+    <section class="play" aria-label="Màn chơi">
+      <div class="screen">
+        <canvas id="game" width="256" height="192" tabindex="0" aria-label="Màn chơi. Dùng phím mũi tên hoặc W A S D để di chuyển."></canvas>
+        <div id="toast" aria-live="polite"></div>
+        <div id="overlay" hidden><div><div id="ovTitle"></div><p id="ovText"></p><button type="button" class="btn primary" id="ovBtn"></button></div></div>
+        <div id="loading" hidden>Đang dựng map…</div>
+      </div>
+      <div class="hud">
+        <div class="bar" aria-label="Máu"><div class="fill" id="hpFill"></div><span id="hpText"></span></div>
+        <div class="bar" aria-label="Tiến độ diệt yêu thú"><div class="fill" id="killFill"></div><i class="tick" style="left:30%"></i><i class="tick" style="left:60%"></i><i class="tick" style="left:90%"></i><span id="killText"></span></div>
+      </div>
+      <div class="bagline" id="bag" aria-label="Túi đồ của lượt này"></div>
+      <div class="controls">
+        <div class="hint">Bấm vào màn chơi rồi dùng phím mũi tên hoặc W A S D. Vạch vàng trên thanh diệt quái là mốc 30%, 60%, 90%, tới mốc thì trận truyền tống mở; đứng trong trận 3 giây để rút lui. Chết là mất hết đồ trong túi.</div>
+        <div style="display:flex;gap:12px;align-items:center">
+          <button type="button" class="btn" id="fast" aria-pressed="false">Chém nhanh (thử nhanh)</button>
+          <div class="pad" aria-label="Phím di chuyển">
+            <button type="button" data-key="ArrowUp" aria-label="Lên">↑</button>
+            <button type="button" data-key="ArrowLeft" aria-label="Trái">←</button>
+            <button type="button" data-key="ArrowDown" aria-label="Xuống">↓</button>
+            <button type="button" data-key="ArrowRight" aria-label="Phải">→</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="side">
+      <div class="card">
+        <h3>Thế giới</h3>
+        <div class="seedrow">
+          <input id="seed" type="text" inputmode="numeric" autocomplete="off" aria-label="Seed thế giới">
+          <button type="button" class="btn" id="regen">Tạo lại</button>
+          <button type="button" class="btn primary" id="newWorld">Thế giới mới</button>
+        </div>
+        <div id="regions" style="display:grid;gap:12px"></div>
+        <div class="legend"><span><i style="background:#f58a2c"></i>viền cam: có khổng lồ</span><span><i style="background:#7a4fa0"></i>???: map trùm cuối (giấu kín)</span></div>
+      </div>
+      <div class="card">
+        <h3 id="mapTitle"></h3>
+        <canvas id="mini" aria-label="Bản đồ nhỏ"></canvas>
+        <div class="legend"><span><i style="background:#f8f8f0"></i>Bạn</span><span><i style="background:#6fe3ef"></i>Trận truyền tống</span><span><i style="background:#ef6f7e"></i>Yêu thú</span><span><i style="background:#f58a2c"></i>Khổng lồ</span><span><i style="background:#b08ad8"></i>Phong ấn trùm</span></div>
+        <div id="mapInfo"></div>
+      </div>
+      <div class="card">
+        <h3>Kho động phủ</h3>
+        <div class="bagline" id="stash"></div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script>
+const PAL = {
+  k:"#1a1c2c", n:"#333c57", E:"#566c86", e:"#94b0c2", w:"#f4f4f4", r:"#b13e53", R:"#6e2639",
+  o:"#ef7d57", y:"#ffcd75", g:"#a7f070", G:"#38b764", D:"#257179", C:"#73eff7", c:"#41a6f6",
+  u:"#3b5dc9", U:"#29366f", p:"#5d275d", s:"#f2c79a", S:"#c98a5e", b:"#8a5a3b", B:"#4e3227"
+};
+
+// ---------- elements ----------
+// ORDER is the generating cycle: each element generates the next one (Mộc → Hỏa → Thổ → Kim → Thủy → Mộc).
+// Two steps apart = overcoming (Mộc khắc Thổ, Hỏa khắc Kim, Thổ khắc Thủy, Kim khắc Mộc, Thủy khắc Hỏa).
+const ORDER = ["moc", "hoa", "tho", "kim", "thuy"];
+const EL = {
+  kim:  { name: "Kim",  color: "#94b0c2", land: "Hang động, mỏ khoáng, rừng kiếm" },
+  moc:  { name: "Mộc",  color: "#38b764", land: "Rừng cây, đồng cỏ" },
+  thuy: { name: "Thủy", color: "#41a6f6", land: "Biển, đảo, cánh đồng băng tuyết" },
+  hoa:  { name: "Hỏa",  color: "#ef7d57", land: "Núi lửa, nham thạch" },
+  tho:  { name: "Thổ",  color: "#ffcd75", land: "Sa mạc, núi đá, vách đất" },
+};
+
+// ---------- tiles (kind: floor = đi được, slow = đi chậm, block = chặn, hazard = mất máu) ----------
+const T = {
+  grass:{n:"Cỏ",b:"G",s:"g",k:"floor"}, tall:{n:"Cỏ rậm",b:"D",s:"G",k:"floor"}, tree:{n:"Cây",b:"D",s:"k",k:"block"}, flower:{n:"Hoa dại",b:"G",s:"y",k:"floor"},
+  deep:{n:"Nước sâu",b:"U",s:"u",k:"block"}, shallow:{n:"Nước nông",b:"c",s:"C",k:"slow"}, beach:{n:"Bãi cát",b:"s",s:"y",k:"floor"}, bridge:{n:"Cầu gỗ",b:"b",s:"B",k:"floor"},
+  lava:{n:"Nham thạch",b:"o",s:"y",k:"hazard"}, rockH:{n:"Đá bazan",b:"k",s:"n",k:"block"}, vent:{n:"Miệng phun lửa",b:"R",s:"o",k:"hazard"}, ash:{n:"Tro núi lửa",b:"E",s:"e",k:"floor"}, basalt:{n:"Nền đá đen",b:"n",s:"E",k:"floor"},
+  sand:{n:"Cát",b:"y",s:"s",k:"floor"}, dune:{n:"Đụn cát",b:"s",s:"S",k:"slow"}, mesa:{n:"Vách đất",b:"S",s:"b",k:"block"}, cactus:{n:"Xương rồng",b:"y",s:"G",k:"block"},
+  stone:{n:"Nền đá",b:"e",s:"E",k:"floor"}, cave:{n:"Vách hang",b:"E",s:"n",k:"block"}, crystal:{n:"Tinh thể khoáng",b:"C",s:"w",k:"block"}, spikes:{n:"Kiếm cắm đất",b:"e",s:"w",k:"hazard"},
+  mud:{n:"Bùn lầy",b:"B",s:"D",k:"slow"}, lily:{n:"Lá sen",b:"c",s:"G",k:"floor"},
+  redleaf:{n:"Thảm lá đỏ",b:"S",s:"r",k:"floor"}, charred:{n:"Cây cháy",b:"k",s:"R",k:"block"},
+  scorched:{n:"Cát cháy",b:"o",s:"y",k:"floor"}, obsidian:{n:"Hắc diện thạch",b:"p",s:"k",k:"block"},
+  oresand:{n:"Cát lẫn quặng",b:"y",s:"E",k:"floor"}, pillar:{n:"Trụ đá",b:"b",s:"E",k:"block"},
+  crystalpool:{n:"Suối tinh thể",b:"c",s:"w",k:"slow"}, icecrystal:{n:"Băng tinh",b:"w",s:"C",k:"block"},
+  wetbasalt:{n:"Đá ướt",b:"n",s:"c",k:"floor"}, steam:{n:"Hơi nước bỏng",b:"e",s:"w",k:"hazard"},
+  molten:{n:"Kim loại nóng chảy",b:"y",s:"w",k:"hazard"},
+  moss:{n:"Đá rêu",b:"e",s:"G",k:"floor"}, petrified:{n:"Cây hóa đá",b:"E",s:"e",k:"block"},
+  roots:{n:"Rễ nứt đất",b:"b",s:"G",k:"floor"},
+  mudflat:{n:"Bãi bồi",b:"B",s:"u",k:"slow"},
+  gravel:{n:"Sỏi đá",b:"e",s:"n",k:"floor"}, orevein:{n:"Mạch khoáng",b:"e",s:"C",k:"floor"},
+  mushroom:{n:"Nấm rừng",b:"G",s:"r",k:"floor"}, bush:{n:"Bụi cây",b:"G",s:"D",k:"block"},
+  reef:{n:"San hô",b:"c",s:"r",k:"slow"}, embers:{n:"Than hồng",b:"n",s:"o",k:"floor"},
+  bones:{n:"Xương khô",b:"y",s:"w",k:"floor"}, pebbles:{n:"Sỏi cát",b:"y",s:"b",k:"floor"},
+  snow:{n:"Tuyết",b:"w",s:"e",k:"floor"}, frozen:{n:"Mặt băng",b:"C",s:"w",k:"slow"}, rocky:{n:"Đất đá núi",b:"b",s:"S",k:"floor"},
+};
+const KIND = { floor: "đi được", slow: "đi chậm", block: "chặn", hazard: "mất máu" };
+// one character per tile id for the rooms.lua export
+const CHARS = ".,;:'\"`^*+%&$@!?<>(){}[]|/\\-_~=0123456789ABCDEFGHIJKLM";
+Object.keys(T).forEach((id, i) => T[id].ch = CHARS[i]);
+
+const FLOOR = { moc: "grass", thuy: "beach", hoa: "basalt", tho: "sand", kim: "stone" };
+const WALL  = { moc: "tree", thuy: "deep", hoa: "rockH", tho: "mesa", kim: "cave" };
+
+function biome(el, h, r, d, cc) {
+  switch (el) {
+    case "moc":  return h > .57 ? "tree" : (d > .6 && r < .45) ? "tree" : d > .55 ? "bush" : (h > .5 && r < .3) ? "tree" : (d < .27 && r < .3) ? "mushroom" : r < .05 ? "flower" : h < .32 ? "tall" : "grass";
+    case "thuy": if (cc > .52) return h < .4 ? "frozen" : "snow";
+      return h < .42 ? "deep" : h < .56 ? (d > .66 ? "reef" : "shallow") : "beach";
+    case "hoa":  return h > .65 ? "lava" : h > .58 ? "rockH" : r < .04 ? "vent" : d > .66 ? "embers" : h < .36 ? "ash" : "basalt";
+    case "tho":  if (cc > .55) return h > .66 ? "mesa" : "rocky";
+      return h > .63 ? "mesa" : h > .53 ? "dune" : r < .03 ? "cactus" : d > .7 ? (r < .35 ? "bones" : "pebbles") : "sand";
+    case "kim":  return h > .61 ? "cave" : h > .55 ? "crystal" : r < .035 ? "spikes" : d > .64 ? "gravel" : (d < .3 && r < .5) ? "orevein" : "stone";
+  }
+}
+
+const PAIR = {
+  "moc|thuy": { floor: "mud", extra: "lily", look: "Đầm lầy, rừng ngập nước", play: "Bùn làm chậm, đi trên lá sen để băng qua." },
+  "hoa|moc":  { floor: "redleaf", extra: "charred", look: "Rừng lá đỏ, cây cháy rụi", play: "Cây cháy chặn đường, có thể chém đổ để mở lối." },
+  "hoa|tho":  { floor: "scorched", extra: "obsidian", look: "Sa mạc cháy cạnh núi lửa", play: "Cát nóng, khối hắc diện thạch làm chướng ngại." },
+  "kim|tho":  { floor: "oresand", extra: "pillar", look: "Hẻm núi lộ quặng, cửa hang", play: "Nhiều quặng để đào, trụ đá tạo lối hẹp." },
+  "kim|thuy": { floor: "crystalpool", extra: "icecrystal", look: "Suối khoáng, băng tinh", play: "Suối làm chậm, băng tinh phản chiếu đạn." },
+  "hoa|thuy": { floor: "wetbasalt", extra: "steam", look: "Bờ đá đen bốc hơi", play: "Hơi nước bỏng phun theo nhịp ở ranh giới." },
+  "hoa|kim":  { floor: "basalt", extra: "molten", look: "Lò rèn tự nhiên, kim loại chảy", play: "Vệt kim loại nóng chảy gây sát thương." },
+  "kim|moc":  { floor: "moss", extra: "petrified", look: "Rừng cây hóa đá", play: "Cây hóa đá không chém được, chỉ rìu phá được." },
+  "moc|tho":  { floor: "roots", extra: "tree", look: "Rễ cây phá nứt đất đá", play: "Ranh giới là hàng cây dày, phải tìm khe hở." },
+  "tho|thuy": { floor: "mudflat", extra: "mudflat", look: "Bãi bồi, bùn non", play: "Dải bùn đi chậm, dễ bị quái nước vây." },
+};
+const pairKey = (a, b) => [a, b].sort().join("|");
+const isSinh = (a, b) => { const i = ORDER.indexOf(a), j = ORDER.indexOf(b); return (i + 1) % 5 === j || (j + 1) % 5 === i; };
+
+// ---------- deterministic random + noise ----------
+function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function hash(x, y, s) {
+  let h = (x * 374761393 + y * 668265263 + s * 982451653) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+function vnoise(x, y, s) {
+  const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+  const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+  const a = hash(ix, iy, s), b = hash(ix + 1, iy, s), c = hash(ix, iy + 1, s), d = hash(ix + 1, iy + 1, s);
+  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+}
+const fbm = (x, y, s) => (vnoise(x, y, s) * 0.55 + vnoise(x * 2, y * 2, s + 7) * 0.3 + vnoise(x * 4, y * 4, s + 13) * 0.15);
+
+// ---------- art v2: flat grounds with rounded edges, clumpy shaded objects, dirt paths ----------
+// Proposed extended palette (preview only): 4-6 shade ramps per material, one dark purple outline.
+const CP = {
+  ol: "#1b1424",
+  g0: "#21503a", g1: "#2f7a43", g2: "#4fa24a", g3: "#86cc5c", g4: "#c2ee8a",
+  l0: "#163a2c", l1: "#215a39", l2: "#2f7c43", l3: "#4f9e4c", l4: "#8ccb62",
+  d0: "#4a2c25", d1: "#71452f", d2: "#9a6741", d3: "#c08f5c",
+  s0: "#b8864f", s1: "#dcb06c", s2: "#efd393", s3: "#fff0c4",
+  t0: "#2d3149", t1: "#4b5470", t2: "#717d98", t3: "#9ea9bf", t4: "#d3dbe8",
+  b0: "#1b1d2c", b1: "#2c2f45", b2: "#40445f", b3: "#5b6180",
+  w0: "#18225a", w1: "#233f9a", w2: "#2f66c8", w3: "#4c9be6", w4: "#9bd9ff", w5: "#e9fbff",
+  v0: "#3a1020", v1: "#7e1c2a", v2: "#cf3f2b", v3: "#f58a2c", v4: "#ffd35c", v5: "#fff3b0",
+  c0: "#1f5e78", c1: "#2fa0b8", c2: "#6fe3ef", c3: "#d4fbff",
+  p0: "#2a1838", p1: "#4b2a66", p2: "#7a4fa0", p3: "#b08ad8",
+  r1: "#b8354a", r2: "#ef6f7e", y1: "#ffd35c", wh: "#f8f8f0",
+  m0: "#3d2e1f", m1: "#5a4228", m2: "#77593a",
+  a0: "#4a4d5e", a1: "#6b6e80", a2: "#8e91a2",
+  i0: "#7fb6d8", i1: "#b7e2f5", i2: "#eaf8ff",
+};
+const RGB = {};
+for (const k in CP) { const h = CP[k]; RGB[k] = [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; }
+
+// Ground materials: big flat areas, a light sprinkle of texture, one rim colour for edges.
+const MAT = {
+  deep:   { prio: 0,  base: "w1", tex: [["w0", .06], ["w2", .04]], rim: "w2", anim: 1 },
+  water:  { prio: 1,  base: "w2", tex: [["w3", .05], ["w1", .03]], rim: "w3", foam: "w5", anim: 1 },
+  cwater: { prio: 1,  base: "c1", tex: [["c2", .06], ["c0", .03]], rim: "c2", foam: "c3", anim: 1 },
+  lava:   { prio: 1,  base: "v2", tex: [["v3", .12], ["v1", .07], ["v4", .03]], rim: "v1", foam: "v0", anim: 2 },
+  molten: { prio: 1,  base: "v4", tex: [["v5", .10], ["v3", .08]], rim: "v2", foam: "v1", anim: 2 },
+  mud:    { prio: 2,  base: "m1", tex: [["m0", .07], ["m2", .05]], rim: "m0" },
+  dirt:   { prio: 3,  base: "d2", tex: [["d1", .05], ["d3", .04]], rim: "d1" },
+  basalt: { prio: 4,  base: "b2", tex: [["b1", .035], ["b3", .02]], rim: "b1" },
+  ash:    { prio: 5,  base: "a1", tex: [["a0", .03], ["a2", .025]], rim: "a0" },
+  scorch: { prio: 6,  base: "s0", tex: [["d2", .08], ["v3", .03]], rim: "d1" },
+  sand:   { prio: 7,  base: "s1", tex: [["s0", .05], ["s2", .04]], rim: "s0" },
+  beach:  { prio: 7.5,  base: "s2", tex: [["s1", .05], ["s3", .03]], rim: "s1" },
+  leaf:   { prio: 8,  base: "d2", tex: [["r1", .08], ["v3", .06], ["y1", .02]], rim: "d1" },
+  stone:  { prio: 8,  base: "t2", tex: [["t1", .022], ["t3", .018]], rim: "t1" },
+  cobble: { prio: 7.8, base: "t3", tex: [["t2", .05], ["t4", .015]], rim: "t2" },
+  ice:    { prio: 8,  base: "i1", tex: [["i0", .05], ["i2", .05]], rim: "i0" },
+  moss:   { prio: 9,  base: "t2", tex: [["g1", .10], ["g2", .06]], rim: "t1" },
+  grass:  { prio: 10, base: "g2", tex: [["g1", .02], ["g3", .015]], rim: "g1" },
+  snowpath: { prio: 9.2, base: "i1", tex: [["i0", .04], ["i2", .03]], rim: "i0" },
+  snow:   { prio: 9.5, base: "i2", tex: [["i1", .03], ["wh", .04]], rim: "i1" },
+  rocky:  { prio: 6.5, base: "d1", tex: [["d0", .03], ["d2", .03], ["s0", .015]], rim: "d0" },
+  cliffR: { prio: 12, base: "t1", tex: [["t0", .025], ["t2", .02]], rim: "t3", cliff: ["t0", "b2", "t0", "b1"] },
+  cliffE: { prio: 12, base: "d3", tex: [["d2", .05], ["s0", .05], ["s1", .02]], rim: "s2", cliff: ["d1", "s0", "d1", "d0"] },
+};
+const MKEYS = Object.keys(MAT);
+MKEYS.forEach((k, i) => MAT[k].i = i);
+
+// tile id -> ground material + object on top
+const LOOK = {
+  grass: { m: "grass" }, tall: { m: "grass", o: "tufts" }, flower: { m: "grass", o: "flowers" }, tree: { m: "grass", o: "tree" }, bush: { m: "grass", o: "bush" }, mushroom: { m: "grass", o: "mushrooms" },
+  deep: { m: "deep" }, shallow: { m: "water" }, reef: { m: "water", o: "coral" }, lily: { m: "water", o: "lily" }, beach: { m: "beach" }, bridge: { m: "water", o: "bridge" },
+  lava: { m: "lava" }, rockH: { m: "basalt", o: "boulderDark" }, vent: { m: "basalt", o: "vent" }, ash: { m: "ash" }, basalt: { m: "basalt" }, embers: { m: "basalt", o: "embers" },
+  sand: { m: "sand" }, dune: { m: "sand", o: "ripples" }, mesa: { m: "cliffE" }, cactus: { m: "sand", o: "cactus" }, bones: { m: "sand", o: "bones" }, pebbles: { m: "sand", o: "pebbles" },
+  stone: { m: "stone" }, gravel: { m: "stone", o: "gravel" }, orevein: { m: "stone", o: "vein" }, cave: { m: "cliffR" }, crystal: { m: "stone", o: "crystal" }, spikes: { m: "stone", o: "swords" },
+  mud: { m: "mud" }, redleaf: { m: "leaf" }, charred: { m: "ash", o: "deadtree" }, scorched: { m: "scorch" }, obsidian: { m: "scorch", o: "obsidian" }, oresand: { m: "sand", o: "ore" }, pillar: { m: "sand", o: "pillar" },
+  crystalpool: { m: "cwater" }, icecrystal: { m: "ice", o: "icecrystal" }, wetbasalt: { m: "basalt", o: "puddle" }, steam: { m: "basalt", o: "steam" }, molten: { m: "molten" },
+  moss: { m: "moss" }, petrified: { m: "stone", o: "stonetree" }, roots: { m: "dirt", o: "roots" }, mudflat: { m: "mud", o: "streaks" },
+  snow: { m: "snow" }, frozen: { m: "ice" }, rocky: { m: "rocky" },
+};
+const PATHMAT = { moc: "dirt", thuy: "beach", hoa: "ash", tho: "dirt", kim: "cobble" };
+
+// 32x32 wrap-around texture per material
+const TEX = {};
+const EDGE = new Float32Array(64 * 64); // periodic edge noise so borders wobble organically
+function bakeArt() {
+  for (const k of MKEYS) {
+    const m = MAT[k], R = mulberry32(k.length * 977 + k.charCodeAt(0) * 31), t = new Array(32 * 32).fill(m.base);
+    for (const [c, p] of m.tex) {
+      const n = Math.round(p * 1024 / 2);
+      for (let i = 0; i < n; i++) { const x = Math.floor(R() * 32), y = Math.floor(R() * 32); t[y * 32 + x] = c; if (R() < .6) t[y * 32 + ((x + 1) & 31)] = c; }
+    }
+    TEX[k] = t;
+  }
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+    const a = vnoise(x / 6, y / 6, 21), b = vnoise(((x + 32) & 63) / 6, y / 6, 21);
+    EDGE[y * 64 + x] = (a * (1 - x / 64) + b * (x / 64) - .5) * .34 + (hash(x, y, 22) - .5) * .08;
+  }
+  bakeObjects();
+}
+
+function matIndexGrid(map) {
+  if (map.mg) return map.mg;
+  const g = new Uint8Array(MW * MH);
+  for (let i = 0; i < MW * MH; i++) {
+    const id = map.tile[i];
+    let m = LOOK[id].m;
+    if (map.path && map.path[i] && T[id].k === "floor" && id !== "bridge") m = id === "snow" ? "snowpath" : id === "rocky" ? "dirt" : PATHMAT[map.owner[i]];
+    g[i] = MAT[m].i;
+  }
+  map.mg = g;
+  return g;
+}
+
+// Ground pass (dual grid): every pixel blends the 4 tiles around it; higher-priority ground spreads over lower with a rounded, wobbly edge.
+function drawGround(ctx, map, X0, Y0, W, H, frame) {
+  const mg = matIndexGrid(map), img = ctx.createImageData(W, H), data = img.data;
+  const at = (x, y) => mg[Math.max(0, Math.min(MH - 1, y)) * MW + Math.max(0, Math.min(MW - 1, x))];
+  const ms = MKEYS.map(k => MAT[k]);
+  for (let py = 0; py < H; py++) {
+    const Y = Y0 + py, gy = Math.floor((Y - 8) / 16), v = ((Y - 8) - gy * 16 + .5) / 16;
+    for (let px = 0; px < W; px++) {
+      const X = X0 + px, gx = Math.floor((X - 8) / 16), u = ((X - 8) - gx * 16 + .5) / 16;
+      const c0 = at(gx, gy), c1 = at(gx + 1, gy), c2 = at(gx, gy + 1), c3 = at(gx + 1, gy + 1);
+      const p0 = ms[c0].prio, p1 = ms[c1].prio, p2 = ms[c2].prio, p3 = ms[c3].prio;
+      const w0 = (1 - u) * (1 - v), w1 = u * (1 - v), w2 = (1 - u) * v, w3 = u * v;
+      let res = c0, rp = p0;
+      if (p1 < rp) { res = c1; rp = p1; } if (p2 < rp) { res = c2; rp = p2; } if (p3 < rp) { res = c3; rp = p3; }
+      let rim = false, foam = false;
+      const n = EDGE[(Y & 63) * 64 + (X & 63)];
+      // climb through the higher materials in priority order; each one spreads over what is below it
+      let curP = rp, curI = res;
+      for (;;) {
+        let nxt = -1, np = 1e9;
+        for (let k = 0; k < 4; k++) {
+          const mi = k === 0 ? c0 : k === 1 ? c1 : k === 2 ? c2 : c3, p = ms[mi].prio;
+          if ((p > curP || (p === curP && mi > curI)) && (p < np || (p === np && mi < nxt))) { np = p; nxt = mi; }
+        }
+        if (nxt < 0) break;
+        const f = (p0 >= np ? w0 : 0) + (p1 >= np ? w1 : 0) + (p2 >= np ? w2 : 0) + (p3 >= np ? w3 : 0);
+        const val = f + n;
+        if (val > .5) { res = nxt; rim = val < .575; foam = false; }
+        else if (val > .43 && ms[res].foam) foam = true;
+        curP = np; curI = nxt;
+      }
+      const m = ms[res];
+      let col;
+      if (rim) col = m.rim;
+      else if (foam) col = (m.anim === 2 || ((X + Y + frame) % 5)) ? m.foam : m.rim;
+      else {
+        const ox = m.anim === 1 ? frame * 2 : 0, oy = m.anim === 2 ? frame : 0;
+        col = TEX[MKEYS[res]][((Y + oy) & 31) * 32 + ((X + ox) & 31)];
+      }
+      const rgb = RGB[col], o = (py * W + px) * 4;
+      data[o] = rgb[0]; data[o + 1] = rgb[1]; data[o + 2] = rgb[2]; data[o + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+// ---------- shaded sprite builder: union of spheres, banded light from top-left, outline only on the outside ----------
+function sphereSprite(W, H, spheres, ramp, opt = {}) {
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d"), img = g.createImageData(W, H), mask = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let best = -1e9, l = 0;
+    for (const s of spheres) {
+      const dx = x + .5 - s.x, dy = (y + .5 - s.y) / (s.sy || 1), r = s.r, d2 = dx * dx + dy * dy;
+      if (d2 > r * r) continue;
+      const z = Math.sqrt(r * r - d2) + (s.z || 0);
+      if (z > best) { best = z; const nx = dx / r, ny = dy / r, nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny)); l = -.55 * nx - .65 * ny + .5 * nz; }
+    }
+    if (best === -1e9) continue;
+    const idx = Math.max(0, Math.min(ramp.length - 1, Math.floor((l + .35) / 1.25 * ramp.length)));
+    const rgb = RGB[ramp[idx]], o = (y * W + x) * 4;
+    img.data[o] = rgb[0]; img.data[o + 1] = rgb[1]; img.data[o + 2] = rgb[2]; img.data[o + 3] = 255; mask[y * W + x] = 1;
+  }
+  if (opt.outline !== false) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (mask[y * W + x]) continue;
+    const near = (x > 0 && mask[y * W + x - 1]) || (x < W - 1 && mask[y * W + x + 1]) || (y > 0 && mask[(y - 1) * W + x]) || (y < H - 1 && mask[(y + 1) * W + x]);
+    if (near) { const o = (y * W + x) * 4, rgb = RGB.ol; img.data[o] = rgb[0]; img.data[o + 1] = rgb[1]; img.data[o + 2] = rgb[2]; img.data[o + 3] = 255; }
+  }
+  g.putImageData(img, 0, 0);
+  return c;
+}
+const LEAVES = ["l0", "l1", "l2", "l3", "l4"], BUSHR = ["g0", "g1", "g2", "g3", "g4"], STONER = ["t0", "t1", "t2", "t3", "t4"], BASR = ["b0", "b1", "b2", "b3", "t2"];
+const OBJ = {};
+function canopy(seed, ramp) {
+  const R = mulberry32(seed), j = () => (R() - .5) * 2;
+  return sphereSprite(30, 28, [
+    { x: 15 + j(), y: 15, r: 10 }, { x: 9 + j(), y: 13 + j(), r: 6.5, z: 1 }, { x: 21 + j(), y: 13 + j(), r: 6.5, z: 1 },
+    { x: 12 + j(), y: 8 + j(), r: 6.5, z: 3 }, { x: 18 + j(), y: 8 + j(), r: 6, z: 2.5 }, { x: 15, y: 19, r: 7.5, z: 0 },
+  ], ramp);
+}
+function bakeObjects() {
+  OBJ.tree = [1, 2, 3].map(s => canopy(s * 101, LEAVES));
+  OBJ.stonetree = [1, 2].map(s => canopy(s * 77, STONER));
+  OBJ.bush = [1, 2].map(s => { const R = mulberry32(s * 13), j = () => (R() - .5) * 1.5; return sphereSprite(18, 16, [{ x: 9, y: 10, r: 6.5, sy: .85 }, { x: 5.5 + j(), y: 8.5, r: 4, z: 1 }, { x: 12.5 + j(), y: 8.5, r: 4, z: 1 }, { x: 9 + j(), y: 6, r: 4.2, z: 2 }], BUSHR); });
+  OBJ.boulder = [1, 2].map(s => { const R = mulberry32(s * 31), j = () => (R() - .5) * 1.5; return sphereSprite(18, 16, [{ x: 9, y: 9.5, r: 7, sy: .8 }, { x: 6 + j(), y: 7.5, r: 3.5, z: 1.5 }, { x: 12 + j(), y: 9, r: 4, z: .5 }], STONER); });
+  OBJ.boulderDark = [1, 2].map(s => { const R = mulberry32(s * 37), j = () => (R() - .5) * 1.5; return sphereSprite(18, 16, [{ x: 9, y: 9.5, r: 7, sy: .8 }, { x: 6 + j(), y: 7.5, r: 3.5, z: 1.5 }, { x: 12 + j(), y: 9, r: 4, z: .5 }], BASR); });
+  OBJ.cactus = [sphereSprite(16, 20, [
+    { x: 8, y: 6, r: 3.2 }, { x: 8, y: 9, r: 3.2 }, { x: 8, y: 12, r: 3.2 }, { x: 8, y: 15, r: 3.2 },
+    { x: 3.5, y: 10, r: 2 }, { x: 3.5, y: 8, r: 2 }, { x: 5, y: 12, r: 1.8 }, { x: 12.5, y: 8, r: 2 }, { x: 12.5, y: 6.5, r: 2 }, { x: 11, y: 10, r: 1.8 },
+  ], ["g0", "g1", "g2", "g3"])];
+  OBJ.mushroomCap = sphereSprite(7, 5, [{ x: 3.5, y: 4, r: 3.2, sy: .7 }], ["r1", "r1", "r2", "wh"]);
+}
+
+// small pixel helpers on a canvas context in world space
+function pxc(ctx, x, y, c, a = 1) { ctx.globalAlpha = a; ctx.fillStyle = CP[c]; ctx.fillRect(Math.round(x), Math.round(y), 1, 1); ctx.globalAlpha = 1; }
+function shadow(ctx, cx, cy, rx, ry, a = .28) {
+  ctx.globalAlpha = a; ctx.fillStyle = CP.ol;
+  for (let y = -ry; y <= ry; y++) { const w = Math.round(rx * Math.sqrt(1 - (y / (ry + .5)) ** 2)); ctx.fillRect(Math.round(cx - w), Math.round(cy + y), w * 2, 1); }
+  ctx.globalAlpha = 1;
+}
+function shardPx(ctx, x, base, h, w, ramp) { // crystal shard: light left face, dark right face, outline
+  for (let i = 0; i < h; i++) {
+    const half = Math.max(0, Math.round((w / 2) * Math.min(1, i / 3))), y = base - h + i;
+    for (let k = -half; k <= half; k++) pxc(ctx, x + k, y, k < 0 ? ramp[2] : k === 0 ? ramp[3] : ramp[1]);
+    pxc(ctx, x - half - 1, y, "ol"); pxc(ctx, x + half + 1, y, "ol");
+  }
+  pxc(ctx, x, base - h - 1, "ol");
+  for (let k = -Math.round(w / 2) - 1; k <= Math.round(w / 2) + 1; k++) pxc(ctx, x + k, base, "ol");
+}
+
+// draw the object of one tile; (x, y) = tile's top-left in canvas pixels
+const DRAW = {
+  tree(ctx, x, y, s) { shadow(ctx, x + 9, y + 14, 11, 3); ctx.fillStyle = CP.ol; ctx.fillRect(x + 5, y + 6, 6, 10); ctx.fillStyle = CP.d1; ctx.fillRect(x + 6, y + 6, 4, 9); ctx.fillStyle = CP.d0; ctx.fillRect(x + 8, y + 7, 2, 8); ctx.drawImage(OBJ.tree[s % 3], x - 7, y - 17); },
+  stonetree(ctx, x, y, s) { shadow(ctx, x + 9, y + 14, 11, 3); ctx.fillStyle = CP.ol; ctx.fillRect(x + 5, y + 6, 6, 10); ctx.fillStyle = CP.t2; ctx.fillRect(x + 6, y + 6, 4, 9); ctx.fillStyle = CP.t1; ctx.fillRect(x + 8, y + 7, 2, 8); ctx.drawImage(OBJ.stonetree[s % 2], x - 7, y - 17); },
+  bush(ctx, x, y, s) { shadow(ctx, x + 9, y + 13, 7, 2); ctx.drawImage(OBJ.bush[s % 2], x - 1, y - 1); if (s % 3 === 0) { pxc(ctx, x + 5, y + 9, "r2"); pxc(ctx, x + 11, y + 7, "r2"); } },
+  boulder(ctx, x, y, s) { shadow(ctx, x + 9, y + 13, 7, 2); ctx.drawImage(OBJ.boulder[s % 2], x - 1, y); },
+  boulderDark(ctx, x, y, s) { shadow(ctx, x + 9, y + 13, 7, 2); ctx.drawImage(OBJ.boulderDark[s % 2], x - 1, y); },
+  cactus(ctx, x, y) { shadow(ctx, x + 9, y + 14, 5, 1); ctx.drawImage(OBJ.cactus[0], x, y - 5); for (const [a, b] of [[7, 3], [9, 6], [7, 9], [3, 5]]) pxc(ctx, x + a, y + b - 3, "wh"); },
+  tufts(ctx, x, y, s) {
+    const R = mulberry32(s);
+    for (let i = 0; i < 3; i++) {
+      const tx = x + 2 + R() * 10, ty = y + 4 + R() * 9;
+      for (const [dx, h] of [[0, 2], [2, 3], [4, 2]]) { pxc(ctx, tx + dx, ty, "g1"); for (let k = 1; k < h; k++) pxc(ctx, tx + dx + (dx === 0 ? -1 : dx === 4 ? 1 : 0) * (k > 1), ty - k, k === h - 1 ? "g3" : "g1"); }
+    }
+  },
+  flowers(ctx, x, y, s) {
+    const R = mulberry32(s), col = ["wh", "r2", "y1"][s % 3];
+    for (let i = 0; i < 3; i++) {
+      const fx = x + 3 + R() * 10, fy = y + 3 + R() * 10;
+      pxc(ctx, fx, fy + 2, "g1"); pxc(ctx, fx - 1, fy, col); pxc(ctx, fx + 1, fy, col); pxc(ctx, fx, fy - 1, col); pxc(ctx, fx, fy + 1, col); pxc(ctx, fx, fy, "y1");
+    }
+  },
+  mushrooms(ctx, x, y, s) {
+    const R = mulberry32(s);
+    for (let i = 0; i < 2; i++) { const mx = x + 2 + R() * 9, my = y + 4 + R() * 7; shadow(ctx, mx + 3, my + 6, 3, 1, .2); ctx.fillStyle = CP.s3; ctx.fillRect(Math.round(mx) + 2, Math.round(my) + 3, 2, 3); ctx.drawImage(OBJ.mushroomCap, Math.round(mx), Math.round(my)); pxc(ctx, mx + 2, my + 1, "wh"); }
+  },
+  coral(ctx, x, y, s) {
+    const R = mulberry32(s);
+    for (let i = 0; i < 2; i++) { const cx = x + 3 + R() * 9, cy = y + 6 + R() * 7, c = ["r2", "v3", "p3"][Math.floor(R() * 3)]; for (const [a, b] of [[0, 0], [-1, -1], [1, -1], [0, -2], [-2, -2], [2, -3]]) pxc(ctx, cx + a, cy + b, c); pxc(ctx, cx, cy + 1, "w1"); }
+  },
+  lily(ctx, x, y, s) {
+    shadow(ctx, x + 8, y + 10, 5, 2, .2);
+    ctx.fillStyle = CP.g0; ctx.fillRect(x + 3, y + 6, 10, 5); ctx.fillStyle = CP.g2; ctx.fillRect(x + 4, y + 6, 8, 4); ctx.fillStyle = CP.g3; ctx.fillRect(x + 5, y + 6, 4, 1);
+    pxc(ctx, x + 9, y + 7, "w2"); pxc(ctx, x + 10, y + 8, "w2");
+    if (s % 3 === 0) { pxc(ctx, x + 6, y + 7, "r2"); pxc(ctx, x + 7, y + 6, "wh"); pxc(ctx, x + 7, y + 7, "y1"); }
+  },
+  bridge(ctx, x, y, s, map, tx, ty) {
+    const id = (dx, dy) => { const nx = tx + dx, ny = ty + dy; return nx < 0 || ny < 0 || nx >= MW || ny >= MH ? "" : map.tile[ny * MW + nx]; };
+    const vertical = !(id(-1, 0) === "bridge" || id(1, 0) === "bridge") && (id(0, -1) === "bridge" || id(0, 1) === "bridge");
+    ctx.fillStyle = CP.d2; ctx.fillRect(x, y, 16, 16);
+    ctx.fillStyle = CP.d1;
+    for (let i = 3; i < 16; i += 4) vertical ? ctx.fillRect(x, y + i, 16, 1) : ctx.fillRect(x + i, y, 1, 16);
+    ctx.fillStyle = CP.d3;
+    for (let i = 0; i < 16; i += 4) vertical ? ctx.fillRect(x + 1, y + i, 14, 1) : ctx.fillRect(x + i, y + 1, 1, 14);
+    ctx.fillStyle = CP.d0;
+    if (vertical) { ctx.fillRect(x, y, 1, 16); ctx.fillRect(x + 15, y, 1, 16); } else { ctx.fillRect(x, y, 16, 1); ctx.fillRect(x, y + 15, 16, 1); }
+  },
+  ripples(ctx, x, y, s) { for (let i = 0; i < 2; i++) { const yy = y + 4 + i * 7 + (s % 3); for (let k = 0; k < 10; k++) pxc(ctx, x + 3 + k, yy + Math.round(Math.sin((k + s) * .6)), "s0"); } },
+  bones(ctx, x, y, s) { const bx = x + 4 + (s % 4), by = y + 7 + (s % 3); ctx.fillStyle = CP.ol; ctx.fillRect(bx - 1, by - 2, 9, 5); ctx.fillStyle = CP.wh; ctx.fillRect(bx, by, 7, 1); ctx.fillRect(bx - 1, by - 1, 2, 1); ctx.fillRect(bx - 1, by + 1, 2, 1); ctx.fillRect(bx + 6, by - 1, 2, 1); ctx.fillRect(bx + 6, by + 1, 2, 1); },
+  pebbles(ctx, x, y, s) { const R = mulberry32(s); for (let i = 0; i < 4; i++) { const px = x + 2 + R() * 11, py = y + 2 + R() * 11; pxc(ctx, px, py, "d1"); pxc(ctx, px + 1, py, "s0"); pxc(ctx, px, py - 1, "s2"); } },
+  gravel(ctx, x, y, s) { const R = mulberry32(s); for (let i = 0; i < 6; i++) { const px = x + 1 + R() * 13, py = y + 1 + R() * 13; pxc(ctx, px, py, "t1"); pxc(ctx, px + 1, py, "t1"); pxc(ctx, px, py - 1, "t4"); } },
+  ore(ctx, x, y, s) { const R = mulberry32(s); for (let i = 0; i < 2; i++) { const px = x + 3 + Math.floor(R() * 9), py = y + 3 + Math.floor(R() * 9); ctx.fillStyle = CP.ol; ctx.fillRect(px - 1, py - 1, 4, 3); ctx.fillStyle = CP.t3; ctx.fillRect(px, py, 2, 1); pxc(ctx, px + 1, py, "c2"); } },
+  vein(ctx, x, y, s) { const R = mulberry32(s); let px = x + 2 + R() * 4, py = y + 3 + R() * 10; for (let i = 0; i < 12; i++) { pxc(ctx, px, py, i % 4 === 0 ? "c3" : "c1"); px += 1; py += Math.round((R() - .5) * 2); } },
+  crystal(ctx, x, y) { shadow(ctx, x + 8, y + 14, 7, 2); shardPx(ctx, x + 9, y + 14, 13, 4, ["c0", "c1", "c2", "c3"]); shardPx(ctx, x + 4, y + 15, 8, 2, ["c0", "c1", "c2", "c3"]); shardPx(ctx, x + 13, y + 15, 7, 2, ["c0", "c1", "c2", "c3"]); },
+  icecrystal(ctx, x, y) { shadow(ctx, x + 8, y + 14, 7, 2); shardPx(ctx, x + 8, y + 14, 14, 4, ["i0", "i0", "i1", "i2"]); shardPx(ctx, x + 3, y + 15, 8, 2, ["c1", "i0", "i1", "i2"]); shardPx(ctx, x + 12, y + 15, 9, 2, ["c1", "i0", "i1", "i2"]); },
+  obsidian(ctx, x, y) { shadow(ctx, x + 8, y + 14, 7, 2); shardPx(ctx, x + 8, y + 14, 12, 6, ["p0", "p0", "p1", "p3"]); shardPx(ctx, x + 3, y + 15, 6, 2, ["p0", "p0", "p1", "p2"]); },
+  swords(ctx, x, y, s) {
+    const one = (sx, top, lean) => {
+      for (let i = 0; i < 8; i++) { const bx = sx + Math.round(lean * (7 - i) / 4); pxc(ctx, bx - 1, top + 3 + i, "ol"); pxc(ctx, bx, top + 3 + i, "t4"); pxc(ctx, bx + 1, top + 3 + i, "t2"); pxc(ctx, bx + 2, top + 3 + i, "ol"); }
+      const hx = sx + Math.round(lean * 7 / 4);
+      ctx.fillStyle = CP.ol; ctx.fillRect(hx - 2, top + 1, 6, 3); ctx.fillStyle = CP.y1; ctx.fillRect(hx - 1, top + 2, 4, 1); ctx.fillStyle = CP.d1; ctx.fillRect(hx, top - 1, 2, 3);
+      shadow(ctx, sx + 1, top + 11, 3, 1, .3);
+    };
+    one(x + 4, y + 2, 2); one(x + 10, y + 3, -2);
+  },
+  deadtree(ctx, x, y, s, map, tx, ty, frame) {
+    shadow(ctx, x + 8, y + 14, 6, 2);
+    const line = (x0, y0, x1, y1, c) => { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)); for (let i = 0; i <= n; i++) pxc(ctx, x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, c); };
+    ctx.fillStyle = CP.ol; ctx.fillRect(x + 5, y - 4, 5, 19); ctx.fillStyle = CP.b1; ctx.fillRect(x + 6, y - 4, 3, 18); ctx.fillStyle = CP.b2; ctx.fillRect(x + 6, y - 4, 1, 18);
+    line(x + 6, y + 1, x + 1, y - 5, "ol"); line(x + 9, y - 1, x + 14, y - 7, "ol"); line(x + 7, y - 4, x + 7, y - 9, "ol");
+    pxc(ctx, x + 7, y + 4, frame % 2 ? "v4" : "v3"); pxc(ctx, x + 8, y + 9, "v2");
+  },
+  pillar(ctx, x, y) {
+    shadow(ctx, x + 9, y + 15, 7, 2);
+    ctx.fillStyle = CP.ol; ctx.fillRect(x + 2, y - 6, 12, 21);
+    const cols = ["d3", "d3", "d2", "d2", "d2", "d2", "d1", "d1", "d0", "d0"];
+    cols.forEach((c, i) => { ctx.fillStyle = CP[c]; ctx.fillRect(x + 3 + i, y - 3, 1, 17); });
+    ctx.fillStyle = CP.s1; ctx.fillRect(x + 3, y - 5, 10, 3); ctx.fillStyle = CP.s2; ctx.fillRect(x + 4, y - 5, 6, 1);
+    ctx.fillStyle = CP.d0; ctx.fillRect(x + 3, y + 3, 10, 1); ctx.fillRect(x + 3, y + 8, 10, 1);
+  },
+  vent(ctx, x, y, s, map, tx, ty, frame) {
+    shadow(ctx, x + 8, y + 10, 7, 3, .4);
+    ctx.fillStyle = CP.ol; ctx.fillRect(x + 2, y + 7, 12, 6); ctx.fillStyle = CP.v1; ctx.fillRect(x + 3, y + 8, 10, 4);
+    ctx.fillStyle = CP[["v2", "v3", "v2"][frame]]; ctx.fillRect(x + 5, y + 9, 6, 2); pxc(ctx, x + 7, y + 9, frame === 1 ? "v5" : "v4");
+    for (let i = 0; i < 3; i++) { const py = y + 5 - ((frame + i) % 3) * 4; pxc(ctx, x + 6 + i * 2, py, i % 2 ? "v3" : "v4", .9); }
+  },
+  steam(ctx, x, y, s, map, tx, ty, frame) {
+    ctx.fillStyle = CP.ol; ctx.fillRect(x + 4, y + 10, 8, 4); ctx.fillStyle = CP.b0; ctx.fillRect(x + 5, y + 11, 6, 2);
+    for (let i = 0; i < 3; i++) { const py = y + 7 - ((frame + i) % 3) * 4; shadow(ctx, x + 7 + (i % 2) * 2, py, 2.5 - i * .4, 1.5, .0); ctx.globalAlpha = .75; ctx.fillStyle = CP[i % 2 ? "i1" : "wh"]; ctx.fillRect(x + 5 + (i % 2) * 2, py - 1, 5 - i, 3); ctx.globalAlpha = 1; }
+  },
+  embers(ctx, x, y, s, map, tx, ty, frame) { const R = mulberry32(s); for (let i = 0; i < 5; i++) pxc(ctx, x + 1 + R() * 14, y + 1 + R() * 14, (i + frame) % 3 === 0 ? "v4" : "v3"); },
+  puddle(ctx, x, y, s) { ctx.fillStyle = CP.b0; ctx.fillRect(x + 3, y + 6, 9, 4); ctx.fillStyle = CP.w1; ctx.fillRect(x + 4, y + 7, 7, 2); pxc(ctx, x + 5, y + 7, "w3"); },
+  roots(ctx, x, y, s) { const R = mulberry32(s); for (let r = 0; r < 2; r++) { let px = x + R() * 4, py = y + 3 + R() * 10; for (let i = 0; i < 14; i++) { pxc(ctx, px, py, "d0"); pxc(ctx, px, py - 1, "d1"); px++; py += Math.round((R() - .5) * 1.6); } } pxc(ctx, x + 10, y + 4, "g3"); pxc(ctx, x + 11, y + 4, "g2"); },
+  streaks(ctx, x, y, s, map, tx, ty, frame) { for (let i = 0; i < 3; i++) { const yy = y + 3 + i * 5; for (let k = 0; k < 5; k++) pxc(ctx, x + ((k + i * 4 + frame) % 16), yy, "w2", .8); } },
+};
+const BIG = new Set(["tree", "stonetree", "deadtree", "pillar", "cactus"]); // things that stick up over the tile above
+
+// cliff faces: a cliff tile with open ground below shows a strata wall plus a shadow
+function drawCliffs(ctx, map, tx0, ty0, tw, th, ox, oy) {
+  const mg = matIndexGrid(map), isCliff = (x, y) => x >= 0 && y >= 0 && x < MW && y < MH && MAT[MKEYS[mg[y * MW + x]]].cliff;
+  for (let ty = ty0 - 1; ty < ty0 + th; ty++) for (let tx = tx0 - 1; tx <= tx0 + tw; tx++) {
+    if (!isCliff(tx, ty) || isCliff(tx, ty + 1) || ty + 1 >= MH) continue;
+    const m = MAT[MKEYS[mg[ty * MW + tx]]], x = tx * 16 - ox, y = ty * 16 - oy;
+    const l = isCliff(tx - 1, ty) ? 0 : 3, r = isCliff(tx + 1, ty) ? 16 : 13;
+    for (let i = 0; i < 9; i++) { ctx.fillStyle = CP[m.cliff[Math.floor(i / 2.5) % m.cliff.length]]; ctx.fillRect(x + l, y + 9 + i, r - l, 1); }
+    ctx.fillStyle = CP[m.rim]; ctx.fillRect(x + l, y + 8, r - l, 1);
+    ctx.fillStyle = CP.ol; ctx.fillRect(x + l, y + 18, r - l, 1);
+    for (let k = l + 2; k < r - 1; k += 5) { ctx.fillStyle = CP.ol; ctx.globalAlpha = .45; ctx.fillRect(x + k + (hash(tx, ty, k) * 2 | 0), y + 10, 1, 6); ctx.globalAlpha = 1; }
+    ctx.globalAlpha = .25; ctx.fillStyle = CP.ol; ctx.fillRect(x + l, y + 19, r - l, 2); ctx.globalAlpha = 1;
+  }
+}
+
+// draw a block of the map (tile coords) into ctx at (0,0)
+function drawRegion(ctx, map, tx0, ty0, tw, th, frame) {
+  const X0 = tx0 * 16, Y0 = ty0 * 16;
+  drawGround(ctx, map, X0, Y0, tw * 16, th * 16, frame);
+  drawCliffs(ctx, map, tx0, ty0, tw, th, X0, Y0);
+  const list = [];
+  for (let ty = ty0 - 1; ty <= ty0 + th + 1; ty++) for (let tx = tx0 - 1; tx <= tx0 + tw; tx++) {
+    if (tx < 0 || ty < 0 || tx >= MW || ty >= MH) continue;
+    const o = LOOK[map.tile[ty * MW + tx]].o;
+    if (!o) continue;
+    if (!BIG.has(o) && (tx < tx0 || ty < ty0 || tx >= tx0 + tw || ty >= ty0 + th)) continue;
+    list.push({ o, tx, ty });
+  }
+  const flat = [];
+  for (const dc of map.decos || []) {
+    const d = dc.d;
+    if (dc.tx + d.w < tx0 - 2 || dc.tx > tx0 + tw + 1 || dc.ty + d.h < ty0 - 1 || dc.ty > ty0 + th + 3) continue;
+    if (d.z === "s") { if (dc.tx >= tx0 && dc.ty >= ty0 && dc.tx < tx0 + tw && dc.ty < ty0 + th) flat.push(dc); }
+    else list.push({ deco: dc, tx: dc.tx, ty: dc.ty + d.h - 1 });
+  }
+  for (const dc of flat) dc.d.draw(ctx, dc.tx * 16 - X0, dc.ty * 16 - Y0, Math.floor(hash(dc.tx, dc.ty, 6) * 1000), frame);
+  list.sort((a, b) => (a.ty - b.ty) || (a.tx - b.tx));
+  for (const it of list) {
+    if (it.deco) { const dc = it.deco; dc.d.draw(ctx, dc.tx * 16 - X0, dc.ty * 16 - Y0, Math.floor(hash(dc.tx, dc.ty, 6) * 1000), frame); continue; }
+    DRAW[it.o](ctx, it.tx * 16 - X0, it.ty * 16 - Y0, Math.floor(hash(it.tx, it.ty, 5) * 1000), map, it.tx, it.ty, frame);
+  }
+}
+
+// 32x32 preview of one tile type
+function tileSwatch(id) {
+  const c = document.createElement("canvas"); c.width = 32; c.height = 32;
+  const ctx = c.getContext("2d"), look = LOOK[id], tex = TEX[look.m];
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) { ctx.fillStyle = CP[tex[y * 32 + x]]; ctx.fillRect(x, y, 1, 1); }
+  if (MAT[look.m].cliff) {
+    const m = MAT[look.m];
+    for (let i = 0; i < 9; i++) { ctx.fillStyle = CP[m.cliff[Math.floor(i / 2.5) % m.cliff.length]]; ctx.fillRect(4, 19 + i, 24, 1); }
+    ctx.fillStyle = CP[m.rim]; ctx.fillRect(4, 18, 24, 1); ctx.fillStyle = CP.ol; ctx.fillRect(4, 28, 24, 1);
+  }
+  if (look.o) {
+    const fake = { tile: new Array(MW * MH).fill(id) };
+    DRAW[look.o](ctx, 8, BIG.has(look.o) ? 14 : 8, 7, fake, 1, 1, 0);
+  }
+  return c;
+}
+
+// ---------- landmarks & props: 30+ per element, small / medium / large ----------
+// small = 1 tile, walkable decal; medium = 1-2 tiles, usually blocks; large = 2x2 to 3x3 set pieces.
+Object.assign(CP, {
+  k0: "#7a3460", k1: "#b0558a", k2: "#e48fbd", k3: "#ffd0e6",   // blossom pink
+  o0: "#2a2a3a", gd: "#e8b84a",                                 // iron, gold
+});
+for (const k of ["k0", "k1", "k2", "k3", "o0", "gd"]) { const h = CP[k]; RGB[k] = [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; }
+
+const DK = {}; const dkMemo = (k, fn) => DK[k] || (DK[k] = fn());
+function dR(ctx, x, y, w, h, c, a = 1) { ctx.globalAlpha = a; ctx.fillStyle = CP[c]; ctx.fillRect(Math.round(x), Math.round(y), w, h); ctx.globalAlpha = 1; }
+function dP(ctx, x, y, c, a = 1) { dR(ctx, x, y, 1, 1, c, a); }
+function dLine(ctx, x0, y0, x1, y1, c, a = 1) { const n = Math.max(1, Math.round(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)))); for (let i = 0; i <= n; i++) dP(ctx, x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, c, a); }
+function dEll(ctx, cx, cy, rx, ry, c, a = 1) { for (let y = -ry; y <= ry; y++) { const w = Math.round(rx * Math.sqrt(Math.max(0, 1 - (y / (ry + .5)) ** 2))); if (w > 0) dR(ctx, cx - w, cy + y, w * 2, 1, c, a); } }
+function dScatter(s, n, fn) { const R = mulberry32(s); for (let i = 0; i < n; i++) fn(2 + Math.floor(R() * 12), 2 + Math.floor(R() * 12), R, i); }
+function dSph(ctx, key, W, H, spheres, ramp, x, y) { ctx.drawImage(dkMemo(key, () => sphereSprite(W, H, spheres, ramp)), Math.round(x), Math.round(y)); }
+const RAMP = {
+  leaf: ["l0", "l1", "l2", "l3", "l4"], bush: ["g0", "g1", "g2", "g3", "g4"], stone: ["t0", "t1", "t2", "t3", "t4"], dark: ["b0", "b1", "b2", "b3", "t2"],
+  pink: ["k0", "k1", "k2", "k3", "wh"], snow: ["i0", "i1", "i2", "wh", "wh"], ice: ["c0", "i0", "i1", "i2", "wh"], fire: ["v1", "v2", "v3", "v4", "v5"],
+  earth: ["d0", "d1", "d2", "d3", "s2"], sand: ["s0", "s1", "s2", "s3", "wh"], glow: ["c0", "c1", "c2", "c3", "wh"], red: ["r1", "r1", "r2", "k3", "wh"],
+  purple: ["p0", "p1", "p2", "p3", "k3"], gold: ["d1", "v3", "gd", "v4", "v5"], bone: ["a1", "a2", "e", "i2", "wh"], coral: ["v1", "r1", "r2", "k2", "k3"],
+};
+CP.e = "#94b0c2"; RGB.e = [0x94, 0xb0, 0xc2];
+// cone (mountain / pine tier / volcano): light from the left, optional snow cap or lava top
+function coneSprite(W, H, ramp, opt = {}) {
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d"), mask = new Uint8Array(W * H), R = mulberry32(opt.seed || 1);
+  const jag = Array.from({ length: H }, () => (R() - .5) * (opt.jag || 1.5));
+  for (let y = 0; y < H; y++) {
+    const half = (W / 2) * ((y + 1) / H) + jag[y];
+    for (let x = 0; x < W; x++) {
+      const rel = (x + .5 - W / 2) / Math.max(1, half);
+      if (Math.abs(rel) > 1) continue;
+      let idx = rel < -.4 ? 3 : rel < .05 ? 2 : rel < .5 ? 1 : 0;
+      let col = ramp[idx];
+      if (opt.snow && y < H * opt.snow + jag[y] * 2) col = ["i1", "i2", "wh", "wh"][idx];
+      if (opt.ridge && Math.abs(rel - .05) < .08 && y > 2) col = ramp[Math.max(0, idx - 1)];
+      g.fillStyle = CP[col]; g.fillRect(x, y, 1, 1); mask[y * W + x] = 1;
+    }
+  }
+  g.fillStyle = CP.ol;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!mask[y * W + x] && ((x > 0 && mask[y * W + x - 1]) || (x < W - 1 && mask[y * W + x + 1]) || (y > 0 && mask[(y - 1) * W + x]) || (y < H - 1 && mask[(y + 1) * W + x]))) g.fillRect(x, y, 1, 1);
+  return c;
+}
+function dCone(ctx, key, W, H, ramp, opt, x, y) { ctx.drawImage(dkMemo(key, () => coneSprite(W, H, ramp, opt)), Math.round(x), Math.round(y)); }
+function dShards(ctx, x, y, list, ramp4) { for (const [dx, h, w] of list) shardPx(ctx, x + dx, y, h, w, ramp4); }
+function dCanopy(ctx, key, ramp, seed, sc, x, y) {
+  ctx.drawImage(dkMemo(key, () => {
+    const R = mulberry32(seed), j = () => (R() - .5) * 2 * sc, W = Math.round(30 * sc), H = Math.round(28 * sc);
+    return sphereSprite(W, H, [
+      { x: 15 * sc + j(), y: 15 * sc, r: 10 * sc }, { x: 9 * sc + j(), y: 13 * sc + j(), r: 6.5 * sc, z: 1 }, { x: 21 * sc + j(), y: 13 * sc + j(), r: 6.5 * sc, z: 1 },
+      { x: 12 * sc + j(), y: 8 * sc + j(), r: 6.5 * sc, z: 3 }, { x: 18 * sc + j(), y: 8 * sc + j(), r: 6 * sc, z: 2.5 }, { x: 15 * sc, y: 19 * sc, r: 7.5 * sc },
+    ], ramp);
+  }), Math.round(x), Math.round(y));
+}
+function dTrunk(ctx, x, y, w, h, c1 = "d1", c2 = "d0") { dR(ctx, x - 1, y, w + 2, h + 1, "ol"); dR(ctx, x, y, w, h, c1); dR(ctx, x + Math.ceil(w / 2), y + 1, Math.floor(w / 2), h - 1, c2); }
+function dPine(ctx, x, y, ramp, snow, key) {
+  shadow(ctx, x + 9, y + 15, 7, 2);
+  dTrunk(ctx, x + 7, y + 10, 2, 5);
+  dCone(ctx, key + "a", 16, 10, ramp, { snow: snow ? .5 : 0, seed: 3 }, x, y + 2);
+  dCone(ctx, key + "b", 14, 9, ramp, { snow: snow ? .5 : 0, seed: 5 }, x + 1, y - 4);
+  dCone(ctx, key + "c", 10, 8, ramp, { snow: snow ? .6 : 0, seed: 7 }, x + 3, y - 9);
+}
+function dPool(ctx, cx, cy, rx, ry, rim, water, light, f) {
+  dEll(ctx, cx, cy, rx + 1, ry + 1, "ol"); dEll(ctx, cx, cy, rx, ry, rim); dEll(ctx, cx, cy + 1, rx - 1, ry - 1, water);
+  for (let i = 0; i < 4; i++) { const xx = cx - rx + 4 + ((i * 7 + f * 2) % Math.max(4, rx * 2 - 8)), yy = cy - ry / 2 + i * (ry / 3); dR(ctx, xx, yy, 3, 1, light, .8); }
+}
+function dGlow(ctx, x, y, r, c, a) { for (let k = r; k > 0; k--) dEll(ctx, x, y, k, k, c, a / r); }
+function dFlame(ctx, x, y, f, s = 1) { const h = [5, 6, 4][f] * s; for (let i = 0; i < h; i++) { const w = Math.max(1, Math.round((h - i) / 2 * s * .6)); dR(ctx, x - w + ((i + f) % 2 ? 0 : 0), y - i, w * 2, 1, i < h * .3 ? "v2" : i < h * .7 ? "v3" : "v4"); } dP(ctx, x, y - h, "v5"); }
+
+// each entry: id, n (name), z (s/m/l), w, h (tiles), block, on (ground materials), draw(ctx, x, y, seed, frame)
+const LAND = ["grass", "dirt", "moss", "leaf", "stone", "cobble", "sand", "beach", "basalt", "ash", "scorch", "snow", "rocky", "mud"];
+const DECO = {
+  moc: [
+    { id: "co_lau", n: "Cỏ lau", z: "s", on: ["grass", "moss"], draw: (c, x, y, s) => DRAW.tufts(c, x, y, s) },
+    { id: "hoa_dai", n: "Hoa dại", z: "s", on: ["grass"], draw: (c, x, y, s) => DRAW.flowers(c, x, y, s) },
+    { id: "bo_cong_anh", n: "Bồ công anh", z: "s", on: ["grass"], draw: (c, x, y, s) => dScatter(s, 3, (a, b) => { dP(c, x + a, y + b + 2, "g1"); dP(c, x + a, y + b + 1, "g1"); dR(c, x + a - 1, y + b - 1, 3, 1, "wh"); dR(c, x + a, y + b - 2, 1, 3, "wh"); dP(c, x + a, y + b - 1, "i1"); }) },
+    { id: "co_ba_la", n: "Cỏ ba lá", z: "s", on: ["grass"], draw: (c, x, y, s) => dScatter(s, 4, (a, b) => { dP(c, x + a, y + b, "g3"); dP(c, x + a + 1, y + b, "g3"); dP(c, x + a, y + b - 1, "g4"); dP(c, x + a, y + b + 1, "g1"); }) },
+    { id: "nam_nho", n: "Nấm nhỏ", z: "s", on: ["grass", "moss", "dirt"], draw: (c, x, y, s) => DRAW.mushrooms(c, x, y, s) },
+    { id: "la_rung", n: "Lá rụng", z: "s", on: ["grass", "dirt", "leaf"], draw: (c, x, y, s) => dScatter(s, 7, (a, b, R, i) => { const col = ["v3", "y1", "d3", "v2"][i % 4]; dP(c, x + a, y + b, col); dP(c, x + a + 1, y + b, col); }) },
+    { id: "canh_kho", n: "Cành khô", z: "s", on: ["grass", "dirt"], draw: (c, x, y, s) => { const o = s % 4; dLine(c, x + 2, y + 9 + o, x + 13, y + 6 + o, "d1"); dLine(c, x + 8, y + 7 + o, x + 10, y + 4 + o, "d1"); dLine(c, x + 3, y + 10 + o, x + 12, y + 7 + o, "d0", .6); } },
+    { id: "soi_reu", n: "Sỏi rêu", z: "s", on: ["grass", "moss", "dirt"], draw: (c, x, y, s) => dScatter(s, 3, (a, b) => { dR(c, x + a - 1, y + b + 1, 4, 1, "ol", .35); dR(c, x + a, y + b, 2, 1, "t2"); dP(c, x + a, y + b - 1 + 1, "t3"); dP(c, x + a + 1, y + b - 1 + 1, "g2"); }) },
+    { id: "dau_rung", n: "Dâu rừng", z: "s", on: ["grass"], draw: (c, x, y, s) => dScatter(s, 2, (a, b) => { dR(c, x + a - 1, y + b, 3, 2, "g1"); dP(c, x + a, y + b - 1, "g3"); dP(c, x + a - 1, y + b + 2, "r1"); dP(c, x + a + 1, y + b + 2, "r2"); dP(c, x + a, y + b + 3, "r1"); }) },
+    { id: "duong_xi", n: "Dương xỉ", z: "s", on: ["grass", "moss"], draw: (c, x, y, s) => dScatter(s, 2, (a, b) => { for (let i = 0; i < 6; i++) { dP(c, x + a + i, y + b - i / 2, "g1"); dP(c, x + a + i, y + b - i / 2 - 1, i % 2 ? "g3" : "g2"); dP(c, x + a + i, y + b - i / 2 + 1, "g2"); } }) },
+    { id: "linh_lan", n: "Hoa chuông xanh", z: "s", on: ["grass"], draw: (c, x, y, s) => dScatter(s, 3, (a, b) => { dLine(c, x + a, y + b + 3, x + a, y + b, "g1"); dP(c, x + a + 1, y + b, "w3"); dP(c, x + a + 1, y + b + 1, "w2"); dP(c, x + a - 1, y + b + 1, "w3"); }) },
+    { id: "linh_thao", n: "Linh thảo (phát sáng)", z: "s", on: ["grass", "moss"], draw: (c, x, y, s, f) => { dGlow(c, x + 8, y + 8, 5, "c2", .35 + f * .1); for (const [a, b] of [[-3, 1], [3, 1], [-2, -2], [2, -2], [0, -3]]) dLine(c, x + 8, y + 10, x + 8 + a, y + 8 + b, "g2"); dP(c, x + 8, y + 5, "c3"); dP(c, x + 7, y + 6, "c2"); } },
+    { id: "dom_dom", n: "Đom đóm", z: "s", on: ["grass", "moss", "dirt"], draw: (c, x, y, s, f) => dScatter(s, 4, (a, b, R, i) => { const yy = y + b - ((f + i) % 3); dGlow(c, x + a, yy, 2, "v5", .5); dP(c, x + a, yy, "v5"); }) },
+    { id: "to_chim", n: "Tổ chim rơi", z: "s", on: ["grass", "dirt"], draw: (c, x, y) => { dEll(c, x + 8, y + 9, 5, 3, "ol"); dEll(c, x + 8, y + 9, 4, 2, "d1"); dEll(c, x + 8, y + 8, 3, 1, "d2"); dR(c, x + 6, y + 7, 2, 2, "wh"); dR(c, x + 9, y + 7, 2, 2, "i1"); } },
+
+    { id: "cay_soi", n: "Cây sồi", z: "m", block: 1, on: ["grass", "dirt"], draw: (c, x, y, s) => DRAW.tree(c, x, y, s) },
+    { id: "cay_thong", n: "Cây thông", z: "m", block: 1, on: ["grass", "moss", "dirt"], draw: (c, x, y) => dPine(c, x, y, RAMP.leaf, 0, "pine") },
+    { id: "bach_duong", n: "Cây bạch dương", z: "m", block: 1, on: ["grass"], draw: (c, x, y, s) => { shadow(c, x + 9, y + 14, 9, 3); dTrunk(c, x + 6, y + 2, 3, 13, "wh", "i1"); dP(c, x + 6, y + 6, "ol"); dP(c, x + 8, y + 10, "ol"); dCanopy(c, "birch" + (s % 2), ["l2", "l3", "l4", "g4", "g4"], s % 2 + 4, .75, x - 3, y - 14); } },
+    { id: "dao_hoa", n: "Cây hoa đào", z: "m", block: 1, on: ["grass", "dirt"], draw: (c, x, y, s) => { shadow(c, x + 9, y + 14, 11, 3); dTrunk(c, x + 6, y + 6, 4, 9, "d1", "d0"); dCanopy(c, "pink" + (s % 2), RAMP.pink, s % 2 + 9, 1, x - 7, y - 17); dScatter(s, 5, (a, b) => dP(c, x + a, y + b + 4, "k2")); } },
+    { id: "bui_cay", n: "Bụi cây", z: "m", block: 1, on: ["grass", "dirt"], draw: (c, x, y, s) => DRAW.bush(c, x, y, s) },
+    { id: "bui_dau", n: "Bụi dâu chín", z: "m", block: 1, on: ["grass"], draw: (c, x, y, s) => { DRAW.bush(c, x, y, s + 1); dScatter(s, 6, (a, b) => dP(c, x + a, y + Math.min(12, b), "r2")); } },
+    { id: "goc_cay", n: "Gốc cây", z: "m", block: 1, on: ["grass", "dirt", "moss"], draw: (c, x, y) => { shadow(c, x + 9, y + 13, 7, 2); dR(c, x + 2, y + 6, 12, 9, "ol"); dR(c, x + 3, y + 8, 10, 6, "d1"); dR(c, x + 9, y + 8, 4, 6, "d0"); dEll(c, x + 8, y + 7, 5, 2, "d3"); dEll(c, x + 8, y + 7, 3, 1, "d2"); dP(c, x + 8, y + 7, "d1"); dP(c, x + 3, y + 13, "g2"); } },
+    { id: "khuc_go", n: "Khúc gỗ đổ", z: "m", w: 2, block: 1, on: ["grass", "dirt", "moss"], draw: (c, x, y) => { shadow(c, x + 16, y + 13, 15, 2); dR(c, x + 1, y + 5, 30, 9, "ol"); dR(c, x + 2, y + 6, 27, 2, "d3"); dR(c, x + 2, y + 8, 27, 3, "d2"); dR(c, x + 2, y + 11, 27, 2, "d1"); dEll(c, x + 29, y + 9, 2, 3, "d3"); dP(c, x + 29, y + 9, "d1"); dR(c, x + 8, y + 5, 5, 2, "g2"); dR(c, x + 20, y + 6, 3, 1, "g3"); } },
+    { id: "da_reu", n: "Tảng đá rêu", z: "m", block: 1, on: ["grass", "moss", "dirt"], draw: (c, x, y, s) => { DRAW.boulder(c, x, y, s); dR(c, x + 4, y + 3, 6, 2, "g2"); dR(c, x + 5, y + 2, 3, 1, "g3"); } },
+    { id: "nam_khong_lo", n: "Nấm khổng lồ", z: "m", block: 1, on: ["grass", "moss"], draw: (c, x, y) => { shadow(c, x + 8, y + 14, 6, 2); dR(c, x + 5, y + 4, 6, 11, "ol"); dR(c, x + 6, y + 4, 4, 10, "s3"); dR(c, x + 8, y + 5, 2, 9, "s1"); dSph(c, "bigcap", 22, 12, [{ x: 11, y: 10, r: 10, sy: .55 }], RAMP.red, x - 3, y - 6); dP(c, x + 3, y - 1, "wh"); dP(c, x + 8, y - 3, "wh"); dR(c, x + 12, y - 1, 2, 1, "wh"); } },
+    { id: "cay_linh_quang", n: "Cây linh quang", z: "m", block: 1, on: ["grass", "moss"], draw: (c, x, y, s, f) => { shadow(c, x + 9, y + 14, 8, 2); dTrunk(c, x + 7, y + 5, 2, 10, "t2", "t1"); dGlow(c, x + 8, y + 1, 9, "c2", .3); dCanopy(c, "glowtree", RAMP.glow, 12, .7, x - 2, y - 10); for (let i = 0; i < 3; i++) dP(c, x + 3 + i * 5, y - 12 + ((f + i) % 3) * 2, "c3"); } },
+    { id: "tu_dang", n: "Cây tử đằng", z: "m", block: 1, on: ["grass"], draw: (c, x, y, s) => { shadow(c, x + 9, y + 14, 10, 3); dTrunk(c, x + 6, y + 5, 3, 10); dCanopy(c, "wist", ["l0", "l1", "l2", "p2", "p3"], 15, .9, x - 5, y - 16); for (let i = 0; i < 6; i++) { const xx = x - 2 + i * 4; dLine(c, xx, y + 1, xx, y + 4 + (i % 3), "p3"); dP(c, xx, y + 5 + (i % 3), "p2"); } } },
+
+    { id: "co_thu", n: "Cây cổ thụ", z: "l", w: 3, h: 3, block: 1, on: ["grass", "moss", "dirt"], draw: (c, x, y, s) => { shadow(c, x + 25, y + 44, 22, 5); dR(c, x + 15, y + 26, 18, 21, "ol"); dR(c, x + 16, y + 26, 16, 20, "d1"); dR(c, x + 25, y + 27, 6, 19, "d0"); for (const [a, b] of [[10, 44], [36, 44], [14, 46], [34, 47]]) dR(c, x + a, y + b - 2, 6, 3, "d1"); dCanopy(c, "ancient", ["l0", "l0", "l1", "l2", "l3"], 21, 1.75, x - 2, y - 20); } },
+    { id: "ao_nho", n: "Ao nhỏ", z: "l", w: 3, h: 2, block: 1, on: ["grass", "moss"], draw: (c, x, y, s, f) => { dPool(c, x + 24, y + 16, 21, 12, "d1", "w2", "w4", f); DRAW.lily(c, x + 6, y + 6, 3); DRAW.lily(c, x + 26, y + 10, 4); for (const a of [2, 5, 44]) { dLine(c, x + a, y + 14, x + a, y + 6, "g1"); dR(c, x + a, y + 4, 1, 3, "d1"); } } },
+    { id: "than_thu", n: "Thần thụ phát sáng", z: "l", w: 3, h: 3, block: 1, on: ["grass", "moss"], draw: (c, x, y, s, f) => { shadow(c, x + 25, y + 44, 22, 5); dGlow(c, x + 24, y + 10, 24, "c2", .25); dR(c, x + 17, y + 26, 14, 21, "ol"); dR(c, x + 18, y + 26, 12, 20, "t2"); dR(c, x + 24, y + 27, 5, 19, "t1"); for (let i = 0; i < 3; i++) dP(c, x + 21 + i * 3, y + 32 + i * 4, (f + i) % 2 ? "c3" : "c2"); dCanopy(c, "spirit", ["l1", "c0", "c1", "c2", "c3"], 31, 1.6, x, y - 18); for (let i = 0; i < 6; i++) { const a = f * .7 + i; dGlow(c, x + 24 + Math.cos(a) * 20, y + 8 + Math.sin(a) * 12, 2, "c3", .8); } } },
+    { id: "vong_nam", n: "Vòng nấm tiên", z: "l", w: 3, h: 3, on: ["grass", "moss"], draw: (c, x, y, s, f) => { for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2, mx = x + 22 + Math.cos(a) * 17, my = y + 22 + Math.sin(a) * 14; dR(c, mx + 1, my + 2, 2, 2, "s3"); c.drawImage(OBJ.mushroomCap, Math.round(mx - 2), Math.round(my - 2)); } for (let i = 0; i < 5; i++) dP(c, x + 14 + (i * 7) % 20, y + 14 + ((i * 5 + f * 3) % 18), "v5"); } },
+    { id: "go_do_lon", n: "Thân cây đổ khổng lồ", z: "l", w: 3, h: 1, block: 1, on: ["grass", "dirt", "moss"], draw: (c, x, y) => { shadow(c, x + 24, y + 14, 23, 2); dR(c, x, y + 1, 48, 14, "ol"); dR(c, x + 1, y + 2, 44, 3, "d3"); dR(c, x + 1, y + 5, 44, 5, "d2"); dR(c, x + 1, y + 10, 44, 4, "d1"); dEll(c, x + 45, y + 8, 3, 6, "d3"); dEll(c, x + 45, y + 8, 1, 3, "d1"); for (const a of [6, 18, 30]) { dR(c, x + a, y + 1, 6, 2, "g2"); dR(c, x + a + 1, y, 3, 1, "g3"); } c.drawImage(OBJ.mushroomCap, x + 24, y - 3); } },
+    { id: "mieu", n: "Miếu thổ địa", z: "l", w: 2, h: 2, block: 1, on: ["grass", "dirt", "stone"], draw: (c, x, y, s, f) => { shadow(c, x + 17, y + 30, 15, 3); dR(c, x + 3, y + 18, 26, 12, "ol"); dR(c, x + 4, y + 19, 24, 10, "t2"); dR(c, x + 4, y + 26, 24, 3, "t1"); dR(c, x + 8, y + 8, 16, 11, "ol"); dR(c, x + 9, y + 9, 14, 10, "r1"); dR(c, x + 13, y + 11, 6, 8, "o0"); dFlame(c, x + 16, y + 18, f, .5); dR(c, x + 3, y + 3, 26, 6, "ol"); dR(c, x + 4, y + 4, 24, 4, "v1"); dR(c, x + 4, y + 4, 24, 1, "v2"); dP(c, x + 2, y + 2, "ol"); dP(c, x + 29, y + 2, "ol"); dLine(c, x + 16, y + 1, x + 16, y - 4 - f, "a2", .6); } },
+    { id: "da_reu_lon", n: "Đá rêu lớn", z: "l", w: 2, h: 2, block: 1, on: ["grass", "moss", "dirt"], draw: (c, x, y) => { shadow(c, x + 17, y + 28, 15, 4); dSph(c, "bigrock", 34, 30, [{ x: 17, y: 17, r: 14, sy: .8 }, { x: 11, y: 12, r: 7, z: 2 }, { x: 23, y: 15, r: 8, z: 1 }], RAMP.stone, x, y); dR(c, x + 6, y + 5, 14, 3, "g2"); dR(c, x + 8, y + 4, 8, 1, "g3"); dLine(c, x + 6, y + 8, x + 4, y + 16, "g1"); } },
+    { id: "den_do_nat", n: "Phế tích dây leo", z: "l", w: 2, h: 2, block: 1, on: ["grass", "moss", "dirt"], draw: (c, x, y) => { shadow(c, x + 16, y + 30, 15, 2); for (const [a, h] of [[2, 22], [12, 14], [22, 26]]) { dR(c, x + a - 1, y + 31 - h, 10, h, "ol"); dR(c, x + a, y + 32 - h, 8, h - 2, "t2"); dR(c, x + a, y + 32 - h, 8, 2, "t3"); dR(c, x + a + 5, y + 34 - h, 3, h - 4, "t1"); dLine(c, x + a + 2, y + 32 - h, x + a + 1, y + 28, "g2"); dP(c, x + a + 2, y + 33 - h, "g3"); } } },
+    { id: "bai_hoa_linh", n: "Bãi hoa linh", z: "l", w: 3, h: 2, on: ["grass"], draw: (c, x, y, s, f) => { const R = mulberry32(s); for (let i = 0; i < 22; i++) { const a = 3 + R() * 42, b = 3 + R() * 26, col = ["k2", "wh", "c2", "y1"][i % 4]; dP(c, x + a, y + b + 1, "g1"); dP(c, x + a - 1, y + b, col); dP(c, x + a + 1, y + b, col); dP(c, x + a, y + b - 1, col); dP(c, x + a, y + b, (i + f) % 5 ? "y1" : "wh"); } } },
+  ],
+
+  thuy: [
+    { id: "vo_so", n: "Vỏ sò", z: "s", on: ["beach", "sand"], draw: (c, x, y, s) => dScatter(s, 3, (a, b) => { dR(c, x + a - 1, y + b + 1, 4, 1, "ol", .35); dR(c, x + a, y + b - 1 + 1, 2, 1, "k3"); dP(c, x + a, y + b - 1, "k2"); }) },
+    { id: "sao_bien", n: "Sao biển", z: "s", on: ["beach", "sand"], draw: (c, x, y, s) => { const a = 5 + s % 6, b = 5 + s % 5; for (const [dx, dy] of [[0, -2], [-2, 0], [2, 0], [-1, 2], [1, 2], [0, -1], [-1, 0], [1, 0], [0, 1]]) dP(c, x + a + dx, y + b + dy, "v3"); dP(c, x + a, y + b, "v4"); } },
+    { id: "rong_bien", n: "Rong biển", z: "s", on: ["water", "beach"], draw: (c, x, y, s, f) => dScatter(s, 3, (a, b, R, i) => { for (let k = 0; k < 5; k++) dP(c, x + a + ((k + f + i) % 2), y + b - k, k > 2 ? "g2" : "g0"); }) },
+    { id: "soi_trang", n: "Sỏi trắng", z: "s", on: ["beach", "snow"], draw: (c, x, y, s) => dScatter(s, 5, (a, b) => { dR(c, x + a, y + b, 2, 1, "i1"); dP(c, x + a, y + b - 1, "wh"); }) },
+    { id: "cua_nho", n: "Cua nhỏ", z: "s", on: ["beach"], draw: (c, x, y, s, f) => { const a = x + 6 + f, b = y + 8; dR(c, a - 1, b - 1, 6, 4, "ol"); dR(c, a, b, 4, 2, "r1"); dP(c, a, b - 1, "wh"); dP(c, a + 3, b - 1, "wh"); dP(c, a - 2, b - 2 + f % 2, "r2"); dP(c, a + 5, b - 2 + f % 2, "r2"); } },
+    { id: "tuyet_dong", n: "Tuyết đọng", z: "s", on: ["snow", "ice"], draw: (c, x, y, s) => dScatter(s, 3, (a, b) => { dEll(c, x + a, y + b + 1, 3, 1, "i0"); dEll(c, x + a, y + b, 3, 1, "i1"); dR(c, x + a - 2, y + b - 1, 4, 1, "wh"); }) },
+    { id: "dau_chan", n: "Dấu chân trên tuyết", z: "s", on: ["snow"], draw: (c, x, y, s) => { for (let i = 0; i < 4; i++) { const a = x + 3 + i * 3, b = y + 4 + (i % 2) * 4 + (s % 3); dR(c, a, b, 2, 3, "i0"); dP(c, a, b + 2, "c0", .5); } } },
+    { id: "bang_vun", n: "Băng vụn", z: "s", on: ["snow", "ice"], draw: (c, x, y, s) => dScatter(s, 4, (a, b) => { dP(c, x + a, y + b, "i2"); dP(c, x + a + 1, y + b, "i0"); dP(c, x + a, y + b - 1, "wh"); }) },
+    { id: "hoa_tuyet", n: "Tuyết liên (phát sáng)", z: "s", on: ["snow"], draw: (c, x, y, s, f) => { dGlow(c, x + 8, y + 8, 5, "c2", .3 + f * .1); for (const [a, b] of [[0, -2], [-2, 0], [2, 0], [0, 2], [-1, -1], [1, -1], [-1, 1], [1, 1]]) dP(c, x + 8 + a, y + 8 + b, Math.abs(a) + Math.abs(b) === 2 && a * b === 0 ? "wh" : "c2"); dP(c, x + 8, y + 8, "c3"); } },
+    { id: "bong_bong", n: "Bong bóng nước", z: "s", on: ["water"], draw: (c, x, y, s, f) => dScatter(s, 3, (a, b, R, i) => { const yy = y + ((b - f * 3 - i * 4) % 14 + 14) % 14; dP(c, x + a, yy, "w5"); dP(c, x + a + 1, yy + 1, "w4", .7); }) },
+    { id: "san_ho_nho", n: "San hô nhỏ", z: "s", on: ["water"], draw: (c, x, y, s) => DRAW.coral(c, x, y, s) },
+    { id: "ngoc_trai", n: "Ngọc trai", z: "s", on: ["beach"], draw: (c, x, y, s, f) => { dEll(c, x + 8, y + 9, 4, 2, "ol"); dEll(c, x + 8, y + 9, 3, 1, "k3"); dR(c, x + 5, y + 6, 6, 2, "k2"); dR(c, x + 7, y + 8, 2, 2, "wh"); if (f === 1) { dP(c, x + 10, y + 6, "wh"); dP(c, x + 11, y + 5, "wh"); } } },
+    { id: "la_sen", n: "Lá sen", z: "s", on: ["water"], draw: (c, x, y, s) => DRAW.lily(c, x, y, s) },
+
+    { id: "cay_dua", n: "Cây dừa", z: "m", block: 1, on: ["beach", "sand"], draw: (c, x, y, s) => { shadow(c, x + 10, y + 14, 8, 2); for (let i = 0; i < 16; i++) { const xx = x + 7 + Math.round(Math.sin(i / 6) * 3); dR(c, xx - 1, y + 15 - i, 4, 1, "ol"); dR(c, xx, y + 15 - i, 2, 1, i % 3 ? "d2" : "d1"); } const tx = x + 10, ty = y - 1; for (const [a, b] of [[-9, 3], [-7, -4], [0, -7], [7, -4], [9, 4], [3, 6], [-4, 6]]) { dLine(c, tx, ty, tx + a, ty + b, "ol"); dLine(c, tx, ty - 1, tx + a, ty + b - 1, "l3"); dLine(c, tx, ty, tx + a * .8, ty + b * .8, "l2"); } dR(c, tx - 2, ty, 3, 3, "d1"); } },
+    { id: "thong_tuyet", n: "Thông phủ tuyết", z: "m", block: 1, on: ["snow"], draw: (c, x, y) => dPine(c, x, y, RAMP.leaf, 1, "spine") },
+    { id: "nguoi_tuyet", n: "Người tuyết", z: "m", block: 1, on: ["snow"], draw: (c, x, y) => { shadow(c, x + 8, y + 15, 6, 2); dSph(c, "sm1", 16, 14, [{ x: 8, y: 7, r: 6.5 }], RAMP.snow, x, y + 2); dSph(c, "sm2", 12, 11, [{ x: 6, y: 5.5, r: 4.5 }], RAMP.snow, x + 2, y - 6); dP(c, x + 6, y - 2, "ol"); dP(c, x + 9, y - 2, "ol"); dR(c, x + 7, y, 3, 1, "v3"); dLine(c, x + 2, y + 5, x - 2, y + 2, "d1"); dLine(c, x + 13, y + 5, x + 17, y + 2, "d1"); dR(c, x + 4, y - 3, 8, 1, "r1"); } },
+    { id: "tang_bang", n: "Tảng băng", z: "m", block: 1, on: ["snow", "ice"], draw: (c, x, y) => { shadow(c, x + 9, y + 14, 7, 2); dR(c, x + 1, y + 2, 14, 13, "ol"); dR(c, x + 2, y + 3, 12, 4, "wh"); dR(c, x + 2, y + 7, 7, 7, "i1"); dR(c, x + 9, y + 7, 5, 7, "i0"); dLine(c, x + 4, y + 9, x + 7, y + 12, "wh", .7); } },
+    { id: "gai_bang", n: "Gai băng", z: "m", block: 1, on: ["snow", "ice"], draw: (c, x, y) => { shadow(c, x + 8, y + 14, 6, 2); dShards(c, x, y + 14, [[5, 12, 3], [10, 9, 2], [2, 6, 1], [13, 6, 1]], ["c0", "i0", "i1", "wh"]); } },
+    { id: "da_ngam", n: "Đá ngầm", z: "m", block: 1, on: ["water", "deep"], draw: (c, x, y, s, f) => { dEll(c, x + 8, y + 11, 8, 3, "w4", .6); DRAW.boulderDark(c, x, y - 2, s); for (let i = 0; i < 5; i++) dP(c, x + 1 + i * 3 + f, y + 12 + (i % 2), "w5"); } },
+    { id: "cot_san_ho", n: "Cột san hô", z: "m", block: 1, on: ["water", "beach"], draw: (c, x, y) => { for (const [a, h, col] of [[5, 12, "r2"], [9, 15, "k2"], [12, 9, "v3"]]) { dR(c, x + a - 1, y + 15 - h, 3, h, "ol"); dR(c, x + a, y + 15 - h, 1, h, col); dP(c, x + a - 1, y + 16 - h + 3, col); dP(c, x + a + 1, y + 16 - h + 6, col); dP(c, x + a, y + 15 - h, "k3"); } } },
+    { id: "moneo", n: "Mỏ neo gỉ", z: "m", block: 1, on: ["beach", "sand"], draw: (c, x, y) => { shadow(c, x + 8, y + 14, 6, 1); dR(c, x + 6, y + 1, 4, 13, "ol"); dR(c, x + 7, y + 2, 2, 11, "d1"); dR(c, x + 3, y + 4, 10, 3, "ol"); dR(c, x + 4, y + 5, 8, 1, "d1"); dLine(c, x + 2, y + 9, x + 8, y + 14, "ol"); dLine(c, x + 14, y + 9, x + 8, y + 14, "ol"); dLine(c, x + 3, y + 10, x + 8, y + 13, "v1"); dLine(c, x + 13, y + 10, x + 8, y + 13, "v1"); dEll(c, x + 8, y + 1, 2, 1, "d1"); } },
+    { id: "den_bang", n: "Đèn băng", z: "m", block: 1, on: ["snow", "ice"], draw: (c, x, y, s, f) => { dGlow(c, x + 8, y + 3, 7, "c2", .3 + f * .08); dR(c, x + 5, y + 6, 6, 9, "ol"); dR(c, x + 6, y + 7, 4, 8, "i1"); dR(c, x + 4, y - 2, 8, 8, "ol"); dR(c, x + 5, y - 1, 6, 6, "i2"); dR(c, x + 6, y, 4, 4, "c2"); dP(c, x + 7, y + 1, "c3"); } },
+    { id: "da_tuyet", n: "Đá phủ tuyết", z: "m", block: 1, on: ["snow"], draw: (c, x, y, s) => { DRAW.boulder(c, x, y, s); dEll(c, x + 8, y + 3, 5, 1, "wh"); dR(c, x + 4, y + 2, 7, 1, "wh"); } },
+    { id: "cay_bang_gia", n: "Cây khô đóng băng", z: "m", block: 1, on: ["snow", "ice"], draw: (c, x, y) => { shadow(c, x + 8, y + 14, 6, 2); dTrunk(c, x + 6, y - 3, 3, 18, "i0", "c0"); dLine(c, x + 7, y + 2, x + 1, y - 5, "i0"); dLine(c, x + 8, y, x + 14, y - 7, "i0"); dLine(c, x + 7, y - 3, x + 7, y - 9, "i0"); for (const [a, b] of [[1, -6], [14, -8], [7, -10], [4, -2]]) dR(c, x + a, y + b, 2, 1, "wh"); } },
+
+    { id: "ho_bang", n: "Hồ băng", z: "l", w: 3, h: 2, on: ["snow", "ice"], draw: (c, x, y) => { dEll(c, x + 24, y + 16, 22, 13, "wh"); dEll(c, x + 24, y + 16, 20, 11, "i1"); dEll(c, x + 22, y + 14, 12, 6, "i2"); dLine(c, x + 12, y + 12, x + 22, y + 18, "i0"); dLine(c, x + 22, y + 18, x + 34, y + 14, "i0"); dLine(c, x + 22, y + 18, x + 25, y + 25, "i0"); } },
+    { id: "bang_troi", n: "Núi băng trôi", z: "l", w: 2, h: 2, block: 1, on: ["deep", "water"], draw: (c, x, y, s, f) => { dEll(c, x + 16, y + 26, 15, 4, "w4", .6); dCone(c, "berg", 30, 28, RAMP.ice, { seed: 4, jag: 3 }, x + 1, y); for (let i = 0; i < 6; i++) dP(c, x + 3 + i * 5 + f, y + 28 + (i % 2), "w5"); } },
+    { id: "tau_dam", n: "Xác tàu đắm", z: "l", w: 3, h: 2, block: 1, on: ["beach", "sand", "water"], draw: (c, x, y) => { shadow(c, x + 24, y + 28, 22, 3); dR(c, x + 3, y + 12, 42, 16, "ol"); dR(c, x + 4, y + 13, 40, 4, "d2"); dR(c, x + 4, y + 17, 40, 10, "d1"); for (let a = 6; a < 44; a += 5) dR(c, x + a, y + 17, 1, 10, "d0"); dR(c, x + 30, y + 20, 8, 6, "o0"); dR(c, x + 20, y - 4, 3, 17, "ol"); dR(c, x + 21, y - 3, 1, 16, "d2"); dLine(c, x + 22, y - 2, x + 32, y + 6, "s2"); dLine(c, x + 22, y + 2, x + 30, y + 9, "s1"); dP(c, x + 1, y + 13, "ol"); dP(c, x + 46, y + 13, "ol"); } },
+    { id: "xuong_ca_voi", n: "Bộ xương cá voi", z: "l", w: 3, h: 2, block: 1, on: ["beach", "sand", "snow"], draw: (c, x, y) => { dSph(c, "whaleskull", 16, 14, [{ x: 8, y: 7, r: 6.5 }, { x: 4, y: 9, r: 4 }], RAMP.bone, x, y + 10); dLine(c, x + 15, y + 18, x + 46, y + 18, "ol"); dLine(c, x + 15, y + 17, x + 46, y + 17, "e"); for (let i = 0; i < 6; i++) { const a = x + 18 + i * 5, h = 12 - Math.abs(i - 2) * 2; dLine(c, a, y + 17, a - 2, y + 17 - h, "ol"); dLine(c, a + 1, y + 17, a - 1, y + 17 - h, "wh"); dLine(c, a, y + 18, a - 2, y + 18 + h / 2, "e"); } } },
+    { id: "suoi_nong", n: "Suối nước nóng", z: "l", w: 2, h: 2, block: 1, on: ["snow", "stone", "beach"], draw: (c, x, y, s, f) => { dPool(c, x + 16, y + 18, 14, 10, "t2", "c1", "c3", f); for (const [a, b] of [[3, 12], [27, 13], [5, 24], [26, 23], [15, 8]]) DRAW.boulder(c, x + a - 8, y + b - 9, a); for (let i = 0; i < 3; i++) { const py = y + 14 - ((f + i) % 3) * 5; dR(c, x + 10 + i * 5, py, 4, 2, "wh", .65); } } },
+    { id: "ran_san_ho", n: "Rạn san hô", z: "l", w: 2, h: 2, block: 1, on: ["water"], draw: (c, x, y, s) => { const R = mulberry32(s); for (let i = 0; i < 9; i++) { const a = x + 4 + R() * 24, b = y + 8 + R() * 20, col = ["r2", "k2", "v3", "p3"][i % 4]; for (const [dx, dy] of [[0, 0], [-1, -1], [1, -1], [0, -2], [-2, -3], [2, -3], [0, -4]]) dP(c, a + dx, b + dy, col); dP(c, a, b + 1, "w1"); } } },
+    { id: "tuong_bang_long", n: "Tượng băng long", z: "l", w: 2, h: 2, block: 1, on: ["snow", "ice", "stone"], draw: (c, x, y, s, f) => { shadow(c, x + 16, y + 30, 14, 3); dR(c, x + 4, y + 24, 24, 7, "ol"); dR(c, x + 5, y + 25, 22, 5, "t2"); dR(c, x + 5, y + 25, 22, 1, "t3"); dSph(c, "drag", 30, 26, [{ x: 8, y: 20, r: 5 }, { x: 13, y: 16, r: 5.5, z: 1 }, { x: 19, y: 13, r: 5.5, z: 2 }, { x: 22, y: 7, r: 5, z: 3 }, { x: 26, y: 6, r: 3.5, z: 3.5 }], RAMP.ice, x + 1, y - 2); dP(c, x + 25, y + 3, f === 1 ? "wh" : "c2"); dLine(c, x + 21, y - 1, x + 18, y - 6, "i2"); dLine(c, x + 24, y - 1, x + 25, y - 6, "i2"); } },
+    { id: "cong_thuy_cung", n: "Cổng thủy cung", z: "l", w: 2, h: 2, block: 1, on: ["beach", "sand", "stone"], draw: (c, x, y, s, f) => { shadow(c, x + 16, y + 30, 15, 2); for (const a of [2, 24]) { dR(c, x + a, y + 4, 7, 27, "ol"); dR(c, x + a + 1, y + 5, 5, 25, "c1"); dR(c, x + a + 1, y + 5, 2, 25, "c2"); } dR(c, x, y, 32, 7, "ol"); dR(c, x + 1, y + 1, 30, 5, "c0"); for (let i = 0; i < 7; i++) dP(c, x + 3 + i * 4, y + 2 + (i % 2), "c3"); for (let i = 0; i < 5; i++) dR(c, x + 10, y + 9 + i * 4, 13, 1, (i + f) % 2 ? "w3" : "c2", .55); } },
+    { id: "doi_tuyet", n: "Đồi tuyết", z: "l", w: 3, h: 2, block: 1, on: ["snow"], draw: (c, x, y) => { shadow(c, x + 24, y + 28, 22, 3); dSph(c, "snowhill", 48, 30, [{ x: 24, y: 22, r: 22, sy: .6 }, { x: 15, y: 18, r: 11, z: 3 }, { x: 31, y: 17, r: 12, z: 2 }], RAMP.snow, x, y); } },
+  ],
+
+  hoa: [
+    { id: "than_hong", n: "Than hồng", z: "s", on: ["basalt", "ash"], draw: (c, x, y, s, f) => DRAW.embers(c, x, y, s, null, 0, 0, f) },
+    { id: "tro_bui", n: "Đống tro", z: "s", on: ["basalt", "ash", "scorch"], draw: (c, x, y, s) => dScatter(s, 2, (a, b) => { dEll(c, x + a, y + b, 3, 1, "a2"); dR(c, x + a - 1, y + b - 1, 3, 1, "e"); }) },
+    { id: "da_bot", n: "Đá bọt", z: "s", on: ["basalt", "ash"], draw: (c, x, y, s) => dScatter(s, 3, (a, b) => { dR(c, x + a - 1, y + b + 1, 4, 1, "ol", .35); dR(c, x + a, y + b, 2, 1, "a2"); dP(c, x + a + 1, y + b, "a0"); }) },
+    { id: "tia_lua", n: "Tia lửa", z: "s", on: ["basalt", "ash", "scorch"], draw: (c, x, y, s, f) => dScatter(s, 4, (a, b, R, i) => dP(c, x + a, y + ((b - f * 4 - i * 3) % 14 + 14) % 14, i % 2 ? "v4" : "v5")) },
+    { id: "hoa_lua", n: "Hỏa liên (hoa lửa)", z: "s", on: ["basalt", "ash", "scorch"], draw: (c, x, y, s, f) => { dGlow(c, x + 8, y + 7, 5, "v3", .35); dLine(c, x + 8, y + 13, x + 8, y + 8, "b1"); dP(c, x + 6, y + 11, "b2"); dFlame(c, x + 8, y + 8, f, .8); } },
+    { id: "xuong_chay", n: "Xương cháy", z: "s", on: ["basalt", "ash"], draw: (c, x, y, s) => { const a = x + 4 + s % 4, b = y + 8; dR(c, a - 1, b - 2, 9, 5, "ol"); dR(c, a, b, 7, 1, "a1"); dR(c, a - 1, b - 1, 2, 1, "a2"); dR(c, a + 6, b + 1, 2, 1, "a2"); dP(c, a + 3, b, "b1"); } },
+    { id: "khoi", n: "Làn khói", z: "s", on: ["basalt", "ash"], draw: (c, x, y, s, f) => { for (let i = 0; i < 3; i++) { const py = y + 12 - ((f + i) % 3) * 4; dR(c, x + 5 + i * 2, py, 4 - i, 2, "a2", .5); } } },
+    { id: "vet_nut_lua", n: "Vết nứt dung nham", z: "s", on: ["basalt", "ash"], draw: (c, x, y, s, f) => { const R = mulberry32(s); let px = x + 2, py = y + 4 + R() * 8; for (let i = 0; i < 13; i++) { dP(c, px, py, "ol"); dP(c, px, py - 1, i % 3 ? "v2" : (f === 1 ? "v5" : "v4")); px++; py += Math.round((R() - .5) * 2); } } },
+    { id: "obsidian_vun", n: "Mảnh hắc diện", z: "s", on: ["basalt", "scorch"], draw: (c, x, y, s) => dScatter(s, 3, (a, b) => { dP(c, x + a, y + b, "p1"); dP(c, x + a + 1, y + b, "p0"); dP(c, x + a, y + b - 1, "p3"); }) },
+    { id: "co_chay", n: "Cỏ cháy", z: "s", on: ["ash", "scorch"], draw: (c, x, y, s) => dScatter(s, 3, (a, b) => { dP(c, x + a, y + b, "b1"); dP(c, x + a - 1, y + b - 1, "b1"); dP(c, x + a + 1, y + b - 2, "v1"); }) },
+    { id: "hoa_linh_thach", n: "Hỏa linh thạch", z: "s", on: ["basalt", "ash"], draw: (c, x, y, s, f) => { dGlow(c, x + 8, y + 9, 4, "v3", .3); shardPx(c, x + 8, y + 12, 6, 2, ["v1", "v2", "v3", f === 1 ? "v5" : "v4"]); } },
+    { id: "tro_do", n: "Tro đỏ", z: "s", on: ["ash", "scorch"], draw: (c, x, y, s) => dScatter(s, 6, (a, b, R, i) => dP(c, x + a, y + b, i % 2 ? "v1" : "a0")) },
+
+    { id: "da_bazan", n: "Đá bazan", z: "m", block: 1, on: ["basalt", "ash"], draw: (c, x, y, s) => DRAW.boulderDark(c, x, y, s) },
+    { id: "cay_chay", n: "Cây cháy rụi", z: "m", block: 1, on: ["ash", "basalt", "scorch"], draw: (c, x, y, s, f) => DRAW.deadtree(c, x, y, s, null, 0, 0, f) },
+    { id: "mieng_phun", n: "Miệng phun lửa", z: "m", block: 1, on: ["basalt", "ash"], draw: (c, x, y, s, f) => DRAW.vent(c, x, y, s, null, 0, 0, f) },
+    { id: "tru_da_den", n: "Trụ đá đen", z: "m", block: 1, on: ["basalt", "ash"], draw: (c, x, y) => { shadow(c, x + 9, y + 15, 7, 2); dR(c, x + 3, y - 6, 10, 21, "ol"); dR(c, x + 4, y - 3, 3, 17, "b3"); dR(c, x + 7, y - 3, 3, 17, "b2"); dR(c, x + 10, y - 3, 2, 17, "b1"); dR(c, x + 4, y - 5, 8, 2, "t2"); } },
+    { id: "tinh_the_lua", n: "Tinh thể lửa", z: "m", block: 1, on: ["basalt", "ash", "scorch"], draw: (c, x, y, s, f) => { dGlow(c, x + 8, y + 7, 8, "v3", .3); shadow(c, x + 8, y + 14, 6, 2); dShards(c, x, y + 14, [[8, 13, 4], [3, 8, 2], [13, 7, 2]], ["v1", "v2", "v3", f === 1 ? "v5" : "v4"]); } },
+    { id: "cay_hoa_diem", n: "Cây hỏa diệm", z: "m", block: 1, on: ["basalt", "ash", "scorch"], draw: (c, x, y, s, f) => { shadow(c, x + 9, y + 14, 8, 2); dTrunk(c, x + 6, y + 2, 3, 13, "b1", "b0"); dGlow(c, x + 8, y - 4, 9, "v3", .3); dSph(c, "firecan" + f, 22, 18, [{ x: 11, y: 10, r: 8 }, { x: 6, y: 9, r: 5, z: 1 }, { x: 16, y: 9, r: 5, z: 1 }, { x: 11, y: 5 - f, r: 5, z: 2 }], RAMP.fire, x - 3, y - 14); } },
+    { id: "lo_than", n: "Lò than", z: "m", block: 1, on: ["basalt", "ash", "stone"], draw: (c, x, y, s, f) => { shadow(c, x + 8, y + 15, 6, 1); dR(c, x + 7, y + 9, 2, 6, "o0"); dR(c, x + 4, y + 14, 8, 1, "o0"); dR(c, x + 2, y + 5, 12, 5, "ol"); dR(c, x + 3, y + 6, 10, 3, "t1"); dR(c, x + 3, y + 6, 10, 1, "t2"); dFlame(c, x + 8, y + 5, f); dFlame(c, x + 5, y + 5, (f + 1) % 3, .6); dFlame(c, x + 11, y + 5, (f + 2) % 3, .6); } },
+    { id: "trung_hoa_long", n: "Trứng hỏa long", z: "m", block: 1, on: ["basalt", "ash"], draw: (c, x, y, s, f) => { dEll(c, x + 8, y + 13, 7, 2, "a2"); dGlow(c, x + 8, y + 6, 7, "v3", .25); dSph(c, "egg", 12, 14, [{ x: 6, y: 7.5, r: 5.5, sy: 1.25 }], ["v1", "r1", "v2", "v3", "v4"], x + 2, y); dLine(c, x + 6, y + 3, x + 9, y + 7, f === 1 ? "v5" : "v4"); dLine(c, x + 9, y + 7, x + 7, y + 10, "v4"); } },
+    { id: "da_nut", n: "Đá nứt dung nham", z: "m", block: 1, on: ["basalt", "ash"], draw: (c, x, y, s, f) => { DRAW.boulderDark(c, x, y, s); dLine(c, x + 4, y + 6, x + 9, y + 10, f === 1 ? "v5" : "v3"); dLine(c, x + 9, y + 10, x + 13, y + 7, "v3"); } },
+    { id: "xr_lua", n: "Xương rồng lửa", z: "m", block: 1, on: ["scorch", "ash"], draw: (c, x, y, s, f) => { shadow(c, x + 9, y + 14, 5, 1); c.drawImage(dkMemo("firecactus", () => sphereSprite(16, 20, [{ x: 8, y: 6, r: 3.2 }, { x: 8, y: 9, r: 3.2 }, { x: 8, y: 12, r: 3.2 }, { x: 8, y: 15, r: 3.2 }, { x: 3.5, y: 10, r: 2 }, { x: 12.5, y: 8, r: 2 }], ["v1", "r1", "v2", "v3"])), x, y - 5); dFlame(c, x + 8, y - 4, f, .5); dFlame(c, x + 4, y + 2, (f + 1) % 3, .4); } },
+
+    { id: "nui_lua", n: "Núi lửa nhỏ", z: "l", w: 3, h: 3, block: 1, on: ["basalt", "ash"], draw: (c, x, y, s, f) => { shadow(c, x + 24, y + 45, 23, 3); dCone(c, "volcano", 48, 44, RAMP.dark, { seed: 9, jag: 2, ridge: 1 }, x, y + 2); dEll(c, x + 24, y + 6, 6, 2, "v2"); dEll(c, x + 24, y + 6, 4, 1, f === 1 ? "v5" : "v4"); dLine(c, x + 22, y + 8, x + 17, y + 26, "v2"); dLine(c, x + 26, y + 8, x + 31, y + 22, "v3"); for (let i = 0; i < 3; i++) dR(c, x + 20 + i * 3, y + 2 - ((f + i) % 3) * 4, 5, 3, "a2", .55); } },
+    { id: "ho_dung_nham", n: "Hồ dung nham", z: "l", w: 3, h: 2, block: 1, on: ["basalt", "ash"], draw: (c, x, y, s, f) => { dPool(c, x + 24, y + 16, 21, 12, "b1", "v2", "v4", f); dEll(c, x + 20, y + 15, 8, 3, "v3"); for (let i = 0; i < 3; i++) dP(c, x + 14 + i * 9, y + 14 + ((f + i) % 3) * 2, "v5"); } },
+    { id: "cot_bazan", n: "Rừng cột bazan", z: "l", w: 2, h: 2, block: 1, on: ["basalt", "ash"], draw: (c, x, y) => { shadow(c, x + 16, y + 30, 15, 3); for (const [a, h] of [[2, 18], [9, 26], [16, 22], [23, 30], [9, 12], [20, 14]]) { dR(c, x + a - 1, y + 32 - h, 8, h, "ol"); dR(c, x + a, y + 34 - h, 3, h - 3, "b3"); dR(c, x + a + 3, y + 34 - h, 3, h - 3, "b1"); dR(c, x + a, y + 33 - h, 6, 2, "t2"); } } },
+    { id: "xuong_rong_than", n: "Bộ xương rồng lửa", z: "l", w: 3, h: 2, block: 1, on: ["basalt", "ash", "scorch"], draw: (c, x, y, s, f) => { dSph(c, "dskull", 18, 14, [{ x: 8, y: 8, r: 6 }, { x: 13, y: 9, r: 4.5, z: 1 }], RAMP.bone, x, y + 8); dP(c, x + 6, y + 15, "ol"); dP(c, x + 6, y + 15, f === 1 ? "v4" : "v2"); dLine(c, x + 4, y + 9, x + 1, y + 2, "e"); dLine(c, x + 17, y + 16, x + 46, y + 18, "ol"); dLine(c, x + 17, y + 15, x + 46, y + 17, "e"); for (let i = 0; i < 6; i++) { const a = x + 20 + i * 4; dLine(c, a, y + 15, a - 1, y + 6 + i % 2, "wh"); dLine(c, a, y + 18, a - 1, y + 26 - i % 2, "e"); } } },
+    { id: "dan_lua", n: "Đàn tế lửa", z: "l", w: 2, h: 2, block: 1, on: ["basalt", "ash", "stone"], draw: (c, x, y, s, f) => { shadow(c, x + 16, y + 30, 15, 3); dR(c, x + 1, y + 14, 30, 17, "ol"); dR(c, x + 2, y + 15, 28, 15, "b2"); dR(c, x + 2, y + 15, 28, 2, "b3"); for (let i = 0; i < 4; i++) dP(c, x + 6 + i * 7, y + 22, (i + f) % 2 ? "v4" : "v2"); dR(c, x + 9, y + 8, 14, 7, "ol"); dR(c, x + 10, y + 9, 12, 5, "t1"); dFlame(c, x + 16, y + 9, f, 1.3); dFlame(c, x + 12, y + 9, (f + 1) % 3); dFlame(c, x + 20, y + 9, (f + 2) % 3); } },
+    { id: "thac_dung_nham", n: "Thác dung nham", z: "l", w: 2, h: 2, block: 1, on: ["basalt", "ash"], draw: (c, x, y, s, f) => { dR(c, x, y, 32, 16, "ol"); dR(c, x + 1, y + 1, 30, 14, "b1"); dR(c, x + 1, y + 1, 30, 2, "b3"); for (let i = 0; i < 12; i++) dR(c, x + 11, y + 2 + i, 8, 1, (i + f * 2) % 4 ? "v3" : "v4"); dPool(c, x + 16, y + 23, 14, 7, "b1", "v2", "v4", f); dR(c, x + 12, y + 15, 7, 3, "v4"); } },
+    { id: "khe_nut", n: "Khe nứt lớn", z: "l", w: 3, h: 1, block: 1, on: ["basalt", "ash"], draw: (c, x, y, s, f) => { const R = mulberry32(s); let py = y + 8; for (let i = 0; i < 46; i++) { const w = 2 + Math.round(Math.sin(i / 46 * Math.PI) * 3); dR(c, x + 1 + i, py - w, 1, w * 2 + 1, "ol"); dR(c, x + 1 + i, py - w + 1, 1, w * 2 - 1, i % 5 === f ? "v4" : "v2"); py += Math.round((R() - .5) * 1.4); py = Math.max(y + 5, Math.min(y + 11, py)); } } },
+    { id: "mieng_nui_tat", n: "Miệng núi lửa tắt", z: "l", w: 3, h: 3, on: ["basalt", "ash"], draw: (c, x, y, s, f) => { dEll(c, x + 24, y + 24, 22, 17, "a2"); dEll(c, x + 24, y + 24, 19, 14, "a1"); dEll(c, x + 24, y + 25, 15, 10, "b1"); dEll(c, x + 24, y + 26, 10, 6, "b0"); for (let i = 0; i < 3; i++) dR(c, x + 20 + i * 3, y + 20 - ((f + i) % 3) * 3, 4, 2, "a2", .5); } },
+    { id: "cay_tro_lon", n: "Cây tro khổng lồ", z: "l", w: 2, h: 2, block: 1, on: ["ash", "basalt"], draw: (c, x, y, s, f) => { shadow(c, x + 16, y + 30, 14, 3); dR(c, x + 10, y - 2, 12, 33, "ol"); dR(c, x + 11, y - 2, 10, 32, "b2"); dR(c, x + 16, y - 1, 4, 31, "b1"); for (const [a, b, d, e] of [[12, 6, 0, -8], [20, 3, 31, -10], [14, 0, 6, -14], [19, -1, 25, -16]]) { dLine(c, x + a, y + b, x + d, y + e, "ol"); dLine(c, x + a, y + b - 1, x + d, y + e - 1, "b2"); } dP(c, x + 15, y + 14, f === 1 ? "v4" : "v2"); dP(c, x + 18, y + 22, "v3"); } },
+  ],
+
+  tho: [
+    { id: "soi_cat", n: "Sỏi cát", z: "s", on: ["sand", "rocky", "dirt"], draw: (c, x, y, s) => DRAW.pebbles(c, x, y, s) },
+    { id: "xuong_kho", n: "Xương khô", z: "s", on: ["sand", "rocky"], draw: (c, x, y, s) => DRAW.bones(c, x, y, s) },
+    { id: "co_kho", n: "Cỏ khô", z: "s", on: ["sand", "rocky", "dirt"], draw: (c, x, y, s) => dScatter(s, 3, (a, b) => { dP(c, x + a, y + b, "d2"); dP(c, x + a - 1, y + b - 1, "s0"); dP(c, x + a + 1, y + b - 2, "s0"); dP(c, x + a + 2, y + b - 1, "d3"); }) },
+    { id: "hoa_sa_mac", n: "Hoa sa mạc", z: "s", on: ["sand", "rocky"], draw: (c, x, y, s) => dScatter(s, 2, (a, b) => { dLine(c, x + a, y + b + 3, x + a, y + b, "g1"); dP(c, x + a - 1, y + b, "k2"); dP(c, x + a + 1, y + b, "k2"); dP(c, x + a, y + b - 1, "k2"); dP(c, x + a, y + b, "y1"); }) },
+    { id: "vet_nut_dat", n: "Đất nứt nẻ", z: "s", on: ["sand", "rocky", "dirt"], draw: (c, x, y, s) => { dLine(c, x + 2, y + 5, x + 8, y + 8, "d1"); dLine(c, x + 8, y + 8, x + 14, y + 4, "d1"); dLine(c, x + 8, y + 8, x + 7, y + 14, "d1"); dLine(c, x + 3, y + 12, x + 7, y + 11, "d1"); } },
+    { id: "da_cuoi_do", n: "Đá cuội đỏ", z: "s", on: ["sand", "rocky"], draw: (c, x, y, s) => dScatter(s, 3, (a, b) => { dR(c, x + a - 1, y + b + 1, 4, 1, "ol", .35); dR(c, x + a, y + b, 2, 1, "v1"); dP(c, x + a, y + b, "r2"); }) },
+    { id: "co_lan", n: "Bụi gai lăn", z: "s", on: ["sand", "rocky"], draw: (c, x, y, s, f) => { const cx = x + 5 + f * 2, cy = y + 9; for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + f; dLine(c, cx, cy, cx + Math.cos(a) * 3, cy + Math.sin(a) * 3, i % 2 ? "d2" : "d1"); } shadow(c, cx, cy + 4, 3, 0, .2); } },
+    { id: "oc_hoa_thach", n: "Ốc hóa thạch", z: "s", on: ["sand", "rocky"], draw: (c, x, y, s) => { const a = x + 8, b = y + 8; dEll(c, a, b, 4, 3, "ol"); dEll(c, a, b, 3, 2, "s2"); dLine(c, a - 2, b, a + 1, b - 1, "s0"); dLine(c, a + 1, b - 1, a + 1, b + 1, "s0"); dP(c, a, b, "d1"); } },
+    { id: "cat_gon", n: "Cát gợn", z: "s", on: ["sand"], draw: (c, x, y, s) => DRAW.ripples(c, x, y, s) },
+    { id: "da_phang", n: "Đá phẳng", z: "s", on: ["sand", "rocky", "dirt"], draw: (c, x, y, s) => { dEll(c, x + 8, y + 9, 6, 3, "ol"); dEll(c, x + 8, y + 9, 5, 2, "t2"); dR(c, x + 5, y + 8, 5, 1, "t3"); } },
+    { id: "re_kho", n: "Rễ khô", z: "s", on: ["sand", "rocky", "dirt"], draw: (c, x, y, s) => DRAW.roots(c, x, y, s) },
+    { id: "manh_gom", n: "Mảnh gốm vỡ", z: "s", on: ["sand", "rocky"], draw: (c, x, y, s) => dScatter(s, 3, (a, b, R, i) => { dR(c, x + a, y + b, 3, 2, "ol"); dR(c, x + a, y + b, 2, 1, i % 2 ? "v1" : "d3"); }) },
+
+    { id: "xuong_rong", n: "Xương rồng", z: "m", block: 1, on: ["sand"], draw: (c, x, y) => DRAW.cactus(c, x, y) },
+    { id: "xr_thung", n: "Xương rồng thùng", z: "m", block: 1, on: ["sand", "rocky"], draw: (c, x, y) => { shadow(c, x + 8, y + 14, 6, 2); dSph(c, "barrel", 14, 13, [{ x: 7, y: 7, r: 6, sy: .95 }], ["g0", "g1", "g2", "g3"], x + 1, y + 2); for (let i = 0; i < 3; i++) dLine(c, x + 5 + i * 3, y + 4, x + 5 + i * 3, y + 12, "g0", .6); dP(c, x + 7, y + 2, "k2"); dP(c, x + 8, y + 1, "k3"); dP(c, x + 9, y + 2, "k2"); } },
+    { id: "xr_tai_tho", n: "Xương rồng tai thỏ", z: "m", block: 1, on: ["sand", "rocky"], draw: (c, x, y) => { shadow(c, x + 8, y + 14, 6, 2); dSph(c, "pear", 18, 18, [{ x: 9, y: 13, r: 4.5, sy: 1.2 }, { x: 5, y: 7, r: 3.5, sy: 1.2, z: 1 }, { x: 13, y: 6, r: 3.5, sy: 1.2, z: 1 }], ["g0", "g1", "g2", "g3"], x - 1, y - 2); dP(c, x + 4, y + 1, "k2"); dP(c, x + 12, y, "y1"); } },
+    { id: "da_do", n: "Tảng đá đỏ", z: "m", block: 1, on: ["sand", "rocky"], draw: (c, x, y) => { shadow(c, x + 9, y + 13, 7, 2); dSph(c, "redrock", 18, 16, [{ x: 9, y: 9.5, r: 7, sy: .8 }, { x: 6, y: 7.5, r: 3.5, z: 1.5 }], ["v0", "v1", "d2", "d3", "s2"], x - 1, y); } },
+    { id: "tru_dat", n: "Trụ đất", z: "m", block: 1, on: ["sand", "rocky"], draw: (c, x, y) => DRAW.pillar(c, x, y) },
+    { id: "cay_keo", n: "Cây keo sa mạc", z: "m", block: 1, on: ["sand", "rocky", "dirt"], draw: (c, x, y) => { shadow(c, x + 8, y + 14, 10, 2); dTrunk(c, x + 7, y + 1, 2, 14); dLine(c, x + 8, y + 3, x + 2, y - 3, "d1"); dLine(c, x + 8, y + 2, x + 14, y - 3, "d1"); dSph(c, "acacia", 28, 10, [{ x: 14, y: 6, r: 12, sy: .3 }, { x: 8, y: 5, r: 6, sy: .5, z: 1 }, { x: 20, y: 5, r: 6, sy: .5, z: 1 }], ["l0", "l1", "l2", "l3"], x - 6, y - 9); } },
+    { id: "cay_kho", n: "Cây khô sa mạc", z: "m", block: 1, on: ["sand", "rocky"], draw: (c, x, y, s) => { shadow(c, x + 8, y + 14, 6, 2); dTrunk(c, x + 7, y - 2, 2, 17, "d1", "d0"); for (const [a, b, d, e] of [[8, 4, 2, -2], [8, 2, 14, -5], [8, -1, 5, -7], [3, -1, 1, -4]]) dLine(c, x + a, y + b, x + d, y + e, "d1"); } },
+    { id: "so_bo", n: "Sọ bò rừng", z: "m", block: 1, on: ["sand", "rocky"], draw: (c, x, y) => { shadow(c, x + 8, y + 14, 6, 1); dSph(c, "skull", 12, 12, [{ x: 6, y: 6, r: 4.5 }, { x: 6, y: 9, r: 3, z: 1 }], RAMP.bone, x + 2, y + 2); dP(c, x + 6, y + 7, "ol"); dP(c, x + 9, y + 7, "ol"); dLine(c, x + 3, y + 5, x - 1, y + 1, "ol"); dLine(c, x + 3, y + 4, x, y, "wh"); dLine(c, x + 12, y + 5, x + 16, y + 1, "ol"); dLine(c, x + 12, y + 4, x + 15, y, "wh"); } },
+    { id: "to_tem", n: "Cột tô-tem", z: "m", block: 1, on: ["sand", "rocky", "dirt"], draw: (c, x, y, s, f) => { shadow(c, x + 8, y + 15, 5, 1); dR(c, x + 4, y - 10, 9, 25, "ol"); for (let i = 0; i < 3; i++) { const yy = y - 9 + i * 8; dR(c, x + 5, yy, 7, 7, ["d2", "v1", "d1"][i]); dR(c, x + 6, yy + 2, 1, 1, "y1"); dR(c, x + 10, yy + 2, 1, 1, "y1"); dR(c, x + 7, yy + 4, 3, 1, "ol"); } dR(c, x + 1, y - 6, 15, 2, "ol"); dR(c, x + 2, y - 6, 13, 1, "g2"); } },
+    { id: "binh_gom", n: "Bình gốm cổ", z: "m", block: 1, on: ["sand", "rocky", "stone"], draw: (c, x, y) => { shadow(c, x + 8, y + 14, 5, 1); dSph(c, "urn", 14, 14, [{ x: 7, y: 8, r: 5.5, sy: 1.05 }], ["v0", "v1", "d2", "d3"], x + 1, y + 1); dR(c, x + 5, y, 6, 3, "ol"); dR(c, x + 6, y + 1, 4, 1, "d3"); dR(c, x + 3, y + 8, 10, 1, "s2"); } },
+    { id: "cot_co", n: "Cột đá cổ gãy", z: "m", block: 1, on: ["sand", "rocky", "stone"], draw: (c, x, y) => { shadow(c, x + 8, y + 15, 7, 2); dR(c, x + 3, y - 3, 10, 18, "ol"); dR(c, x + 4, y - 2, 3, 16, "t3"); dR(c, x + 7, y - 2, 3, 16, "t2"); dR(c, x + 10, y - 2, 2, 16, "t1"); dLine(c, x + 3, y - 3, x + 12, y, "ol"); dR(c, x + 2, y + 12, 12, 3, "t2"); dR(c, x + 15, y + 10, 4, 4, "t2"); } },
+
+    { id: "nui_da", n: "Núi đá", z: "l", w: 3, h: 2, block: 1, on: ["rocky", "sand", "dirt"], draw: (c, x, y) => { shadow(c, x + 24, y + 29, 23, 3); dCone(c, "mtB", 30, 30, RAMP.earth, { seed: 2, ridge: 1 }, x + 17, y); dCone(c, "mtA", 34, 26, RAMP.stone, { seed: 3, ridge: 1 }, x, y + 5); } },
+    { id: "nui_tuyet", n: "Núi tuyết", z: "l", w: 3, h: 3, block: 1, on: ["rocky", "sand", "snow", "dirt"], draw: (c, x, y) => { shadow(c, x + 24, y + 45, 23, 3); dCone(c, "mtSnow", 48, 46, RAMP.stone, { seed: 6, snow: .38, ridge: 1, jag: 2 }, x, y); } },
+    { id: "nui_ban", n: "Núi bàn (vách mesa)", z: "l", w: 3, h: 2, block: 1, on: ["sand", "rocky"], draw: (c, x, y) => { shadow(c, x + 24, y + 30, 23, 3); dR(c, x + 1, y + 2, 46, 29, "ol"); dR(c, x + 2, y + 3, 44, 9, "d2"); dR(c, x + 2, y + 3, 44, 2, "g2"); for (let i = 0; i < 18; i++) dR(c, x + 2, y + 12 + i, 44, 1, CP[["d1", "s0", "d1", "d0"][Math.floor(i / 4.5)]] ? ["d1", "s0", "d1", "d0"][Math.floor(i / 4.5)] : "d0"); dR(c, x + 2, y + 12, 44, 1, "d3"); for (let k = 6; k < 44; k += 7) dR(c, x + k, y + 14, 1, 14, "ol", .4); } },
+    { id: "oc_dao", n: "Ốc đảo", z: "l", w: 3, h: 2, block: 1, on: ["sand"], draw: (c, x, y, s, f) => { dEll(c, x + 24, y + 18, 23, 13, "g2"); dEll(c, x + 24, y + 18, 23, 13, "g1", .3); dPool(c, x + 26, y + 19, 15, 8, "s2", "w2", "w4", f); DRAW.tufts(c, x + 2, y + 14, 5); c.save(); DECO_BY_ID.cay_dua.draw(c, x + 2, y + 2, 1, f); c.restore(); } },
+    { id: "hoa_thach_lon", n: "Hóa thạch khổng lồ", z: "l", w: 3, h: 2, block: 1, on: ["sand", "rocky"], draw: (c, x, y) => { dSph(c, "fskull", 16, 14, [{ x: 8, y: 7, r: 6.5 }, { x: 4, y: 9, r: 4 }], ["d1", "s0", "s1", "s2", "s3"], x, y + 10); dLine(c, x + 15, y + 18, x + 46, y + 22, "s0"); for (let i = 0; i < 6; i++) { const a = x + 18 + i * 5; dLine(c, a, y + 18, a + 2, y + 6 + i, "ol"); dLine(c, a + 1, y + 18, a + 3, y + 6 + i, "s2"); } dR(c, x + 40, y + 20, 6, 4, "s1"); } },
+    { id: "thap_co", n: "Tháp bậc cổ", z: "l", w: 3, h: 2, block: 1, on: ["sand", "rocky"], draw: (c, x, y) => { shadow(c, x + 24, y + 30, 23, 3); for (let i = 0; i < 4; i++) { const w = 44 - i * 10, xx = x + 2 + i * 5, yy = y + 24 - i * 7; dR(c, xx - 1, yy - 1, w + 2, 9, "ol"); dR(c, xx, yy, w, 2, "s2"); dR(c, xx, yy + 2, w, 5, "s0"); dR(c, xx + w - 6, yy + 2, 6, 5, "d1"); } dR(c, x + 21, y + 22, 6, 8, "ol"); } },
+    { id: "tuong_thach_nhan", n: "Tượng thạch nhân", z: "l", w: 2, h: 2, block: 1, on: ["sand", "rocky", "stone"], draw: (c, x, y, s, f) => { shadow(c, x + 16, y + 30, 14, 3); dR(c, x + 3, y + 24, 26, 7, "ol"); dR(c, x + 4, y + 25, 24, 5, "s0"); dSph(c, "giant", 28, 28, [{ x: 14, y: 18, r: 9, sy: .9 }, { x: 14, y: 7, r: 6, z: 3 }, { x: 6, y: 17, r: 4, z: 1 }, { x: 22, y: 17, r: 4, z: 1 }], ["d0", "d1", "d2", "s0", "s1"], x + 2, y - 2); dP(c, x + 13, y + 4, f === 1 ? "c3" : "c2"); dP(c, x + 17, y + 4, f === 1 ? "c3" : "c2"); } },
+    { id: "cong_da", n: "Cổng đá tự nhiên", z: "l", w: 3, h: 2, block: 1, on: ["sand", "rocky"], draw: (c, x, y) => { shadow(c, x + 24, y + 30, 22, 2); for (const a of [1, 36]) { dR(c, x + a, y + 6, 11, 25, "ol"); dR(c, x + a + 1, y + 7, 9, 23, "d2"); dR(c, x + a + 6, y + 7, 4, 23, "d1"); } dSph(c, "arch", 48, 12, [{ x: 24, y: 8, r: 23, sy: .3 }], RAMP.earth, x, y); } },
+    { id: "cat_lun", n: "Hố cát lún", z: "l", w: 2, h: 2, on: ["sand"], draw: (c, x, y, s, f) => { dEll(c, x + 16, y + 16, 14, 10, "s0"); for (let i = 0; i < 40; i++) { const a = i * .5 + f * .4, r = i * .33; dP(c, x + 16 + Math.cos(a) * r, y + 16 + Math.sin(a) * r * .7, "d1"); } dEll(c, x + 16, y + 16, 2, 1, "d0"); } },
+  ],
+
+  kim: [
+    { id: "soi_da", n: "Sỏi đá", z: "s", on: ["stone", "cobble"], draw: (c, x, y, s) => DRAW.gravel(c, x, y, s) },
+    { id: "mach_khoang", n: "Mạch khoáng", z: "s", on: ["stone"], draw: (c, x, y, s) => DRAW.vein(c, x, y, s) },
+    { id: "manh_kim_loai", n: "Mảnh kim loại", z: "s", on: ["stone", "cobble"], draw: (c, x, y, s) => dScatter(s, 3, (a, b) => { dR(c, x + a - 1, y + b + 1, 4, 1, "ol", .35); dR(c, x + a, y + b, 2, 1, "t4"); dP(c, x + a + 1, y + b, "t2"); }) },
+    { id: "vun_tinh_the", n: "Vụn tinh thể", z: "s", on: ["stone"], draw: (c, x, y, s) => dScatter(s, 4, (a, b) => { dP(c, x + a, y + b, "c2"); dP(c, x + a, y + b - 1, "c3"); dP(c, x + a + 1, y + b, "c1"); }) },
+    { id: "banh_rang", n: "Bánh răng gỉ", z: "s", on: ["stone", "cobble"], draw: (c, x, y) => { const a = x + 8, b = y + 8; for (let i = 0; i < 8; i++) { const t = i / 8 * Math.PI * 2; dP(c, a + Math.round(Math.cos(t) * 5), b + Math.round(Math.sin(t) * 5), "d1"); } dEll(c, a, b, 4, 4, "v1"); dEll(c, a, b, 2, 2, "d1"); dP(c, a, b, "ol"); } },
+    { id: "xich_sat", n: "Xích sắt", z: "s", on: ["stone", "cobble"], draw: (c, x, y, s) => { for (let i = 0; i < 5; i++) { const a = x + 2 + i * 3, b = y + 6 + (i % 2) * 2 + s % 3; dR(c, a, b, 3, 2, "t1"); dP(c, a + 1, b, "t3"); } } },
+    { id: "vun_dong", n: "Vụn đồng", z: "s", on: ["stone"], draw: (c, x, y, s) => dScatter(s, 4, (a, b) => { dP(c, x + a, y + b, "v3"); dP(c, x + a + 1, y + b, "d2"); }) },
+    { id: "dong_xu", n: "Đồng xu cổ", z: "s", on: ["stone", "cobble"], draw: (c, x, y, s, f) => dScatter(s, 3, (a, b, R, i) => { dR(c, x + a, y + b, 2, 1, "gd"); dP(c, x + a, y + b - 1, (i + f) % 3 === 0 ? "wh" : "v4"); }) },
+    { id: "kiem_gay", n: "Mảnh kiếm gãy", z: "s", on: ["stone", "cobble"], draw: (c, x, y, s) => { const a = x + 3, b = y + 9 + s % 3; dLine(c, a, b + 1, a + 7, b - 2, "ol"); dLine(c, a, b, a + 7, b - 3, "t4"); dR(c, a + 8, b - 5, 2, 4, "gd"); dLine(c, a + 9, b - 4, a + 12, b - 6, "d1"); } },
+    { id: "da_phat_quang", n: "Đá phát quang", z: "s", on: ["stone"], draw: (c, x, y, s, f) => dScatter(s, 2, (a, b) => { dGlow(c, x + a, y + b, 3, "c2", .35 + f * .1); dR(c, x + a, y + b, 2, 1, "c3"); }) },
+    { id: "reu_bac", n: "Rêu bạc", z: "s", on: ["stone"], draw: (c, x, y, s) => dScatter(s, 3, (a, b) => { dEll(c, x + a, y + b, 2, 1, "t3"); dP(c, x + a, y + b - 1, "i2"); }) },
+    { id: "dinh_sat", n: "Đinh tán sắt", z: "s", on: ["stone", "cobble"], draw: (c, x, y, s) => dScatter(s, 5, (a, b) => { dP(c, x + a, y + b, "o0"); dP(c, x + a, y + b - 1, "t3"); }) },
+
+    { id: "tinh_the", n: "Tinh thể khoáng", z: "m", block: 1, on: ["stone"], draw: (c, x, y) => DRAW.crystal(c, x, y) },
+    { id: "kiem_cam", n: "Kiếm cắm đất", z: "m", block: 1, on: ["stone", "cobble"], draw: (c, x, y, s) => DRAW.swords(c, x, y, s) },
+    { id: "mang_da", n: "Măng đá", z: "m", block: 1, on: ["stone"], draw: (c, x, y) => { shadow(c, x + 8, y + 14, 6, 2); dCone(c, "stal1", 8, 18, RAMP.stone, { seed: 1, jag: .6 }, x + 4, y - 3); dCone(c, "stal2", 6, 10, RAMP.stone, { seed: 2, jag: .6 }, x + 10, y + 5); dCone(c, "stal3", 5, 8, RAMP.stone, { seed: 3, jag: .6 }, x + 1, y + 7); } },
+    { id: "quang_lon", n: "Tảng quặng", z: "m", block: 1, on: ["stone"], draw: (c, x, y, s) => { DRAW.boulder(c, x, y, s); for (const [a, b, col] of [[5, 6, "gd"], [10, 9, "c2"], [7, 10, "gd"], [11, 5, "c3"]]) { dP(c, x + a, y + b, col); dP(c, x + a + 1, y + b, "ol"); } } },
+    { id: "de_sat", n: "Đe sắt", z: "m", block: 1, on: ["stone", "cobble"], draw: (c, x, y) => { shadow(c, x + 8, y + 14, 7, 2); dR(c, x + 5, y + 9, 6, 6, "ol"); dR(c, x + 6, y + 9, 4, 5, "t0"); dR(c, x + 1, y + 4, 14, 6, "ol"); dR(c, x + 2, y + 5, 12, 4, "t1"); dR(c, x + 2, y + 5, 12, 1, "t3"); dR(c, x - 1, y + 5, 3, 2, "t1"); } },
+    { id: "gia_vu_khi", n: "Giá vũ khí", z: "m", w: 2, block: 1, on: ["stone", "cobble"], draw: (c, x, y) => { shadow(c, x + 16, y + 15, 14, 1); dR(c, x + 1, y + 2, 2, 13, "d1"); dR(c, x + 29, y + 2, 2, 13, "d1"); dR(c, x + 1, y + 3, 30, 2, "d2"); dR(c, x + 1, y + 11, 30, 2, "d2"); for (const a of [7, 15, 23]) { dLine(c, a + x, y - 4, a + x, y + 14, "ol"); dLine(c, a + x + 1, y - 4, a + x + 1, y + 14, "t4"); } dR(c, x + 21, y - 5, 5, 4, "t2"); dR(c, x + 6, y - 6, 3, 3, "t3"); } },
+    { id: "tuong_giap", n: "Tượng giáp trụ", z: "m", block: 1, on: ["stone", "cobble"], draw: (c, x, y) => { shadow(c, x + 8, y + 15, 6, 1); dR(c, x + 2, y + 11, 12, 4, "t1"); dSph(c, "armor", 16, 22, [{ x: 8, y: 13, r: 5.5 }, { x: 8, y: 5, r: 3.8, z: 2 }, { x: 3, y: 11, r: 2.5, z: 1 }, { x: 13, y: 11, r: 2.5, z: 1 }], RAMP.stone, x, y - 10); dR(c, x + 6, y - 5, 4, 1, "ol"); dLine(c, x + 14, y - 8, x + 14, y + 10, "t4"); } },
+    { id: "den_da", n: "Đèn đá", z: "m", block: 1, on: ["stone", "cobble", "grass"], draw: (c, x, y, s, f) => { shadow(c, x + 8, y + 15, 5, 1); dGlow(c, x + 8, y + 1, 6, "y1", .25 + f * .06); dR(c, x + 6, y + 6, 4, 9, "ol"); dR(c, x + 7, y + 6, 2, 8, "t2"); dR(c, x + 3, y - 2, 10, 8, "ol"); dR(c, x + 4, y - 1, 8, 6, "t2"); dR(c, x + 6, y, 4, 3, "y1"); dR(c, x + 2, y - 4, 12, 3, "ol"); dR(c, x + 3, y - 4, 10, 2, "t3"); } },
+    { id: "cot_kim_loai", n: "Cột kim loại", z: "m", block: 1, on: ["stone", "cobble"], draw: (c, x, y) => { shadow(c, x + 8, y + 15, 6, 2); dR(c, x + 3, y - 8, 10, 23, "ol"); dR(c, x + 4, y - 7, 2, 21, "t4"); dR(c, x + 6, y - 7, 3, 21, "t3"); dR(c, x + 9, y - 7, 3, 21, "t1"); for (const b of [-5, 3, 11]) { dR(c, x + 3, y + b, 10, 2, "t0"); dP(c, x + 5, y + b, "t4"); dP(c, x + 10, y + b, "t4"); } } },
+    { id: "cu_thach_quang", n: "Cự thạch phát quang", z: "m", block: 1, on: ["stone"], draw: (c, x, y, s, f) => { dGlow(c, x + 8, y + 8, 9, "c2", .25 + f * .06); shadow(c, x + 9, y + 13, 7, 2); dSph(c, "glowrock", 18, 16, [{ x: 9, y: 9.5, r: 7, sy: .8 }, { x: 6, y: 7.5, r: 3.5, z: 1.5 }], RAMP.glow, x - 1, y); } },
+    { id: "mang_tinh_the", n: "Măng tinh thể tím", z: "m", block: 1, on: ["stone"], draw: (c, x, y) => { shadow(c, x + 8, y + 14, 6, 2); dShards(c, x, y + 14, [[8, 14, 4], [4, 9, 2], [12, 8, 2]], ["p0", "p1", "p2", "p3"]); } },
+
+    { id: "van_kiem_trung", n: "Vạn kiếm trủng", z: "l", w: 3, h: 2, block: 1, on: ["stone", "cobble"], draw: (c, x, y, s) => { dSph(c, "mound", 48, 22, [{ x: 24, y: 16, r: 22, sy: .4 }], RAMP.stone, x, y + 10); for (let i = 0; i < 9; i++) DRAW.swords(c, x + 2 + (i % 5) * 9, y + 2 + Math.floor(i / 5) * 8 - (i % 2) * 3, s + i); } },
+    { id: "cum_tinh_the", n: "Cụm tinh thể khổng lồ", z: "l", w: 2, h: 2, block: 1, on: ["stone"], draw: (c, x, y, s, f) => { dGlow(c, x + 16, y + 14, 16, "c2", .22); shadow(c, x + 16, y + 30, 14, 3); dShards(c, x, y + 30, [[16, 28, 8], [8, 18, 4], [24, 20, 5], [4, 10, 2], [28, 12, 2]], ["c0", "c1", "c2", f === 1 ? "wh" : "c3"]); } },
+    { id: "lo_ren_co", n: "Lò rèn cổ", z: "l", w: 2, h: 2, block: 1, on: ["stone", "cobble"], draw: (c, x, y, s, f) => { shadow(c, x + 16, y + 30, 15, 3); dR(c, x + 1, y + 6, 30, 25, "ol"); dR(c, x + 2, y + 7, 28, 23, "t1"); for (let k = 0; k < 4; k++) dR(c, x + 2, y + 12 + k * 5, 28, 1, "t0"); dR(c, x + 9, y + 17, 14, 11, "ol"); dR(c, x + 10, y + 18, 12, 10, "v1"); dFlame(c, x + 16, y + 27, f, 1.2); dFlame(c, x + 12, y + 27, (f + 1) % 3, .8); dR(c, x + 21, y - 6, 7, 13, "ol"); dR(c, x + 22, y - 5, 5, 12, "t1"); dR(c, x + 22, y - 9 - f, 4, 3, "a2", .5); } },
+    { id: "tuong_kiem_thanh", n: "Tượng kiếm thánh", z: "l", w: 2, h: 2, block: 1, on: ["stone", "cobble"], draw: (c, x, y) => { shadow(c, x + 16, y + 30, 14, 3); dR(c, x + 4, y + 23, 24, 8, "ol"); dR(c, x + 5, y + 24, 22, 6, "t2"); dR(c, x + 5, y + 24, 22, 1, "t3"); dSph(c, "saint", 24, 34, [{ x: 12, y: 22, r: 7, sy: 1.3 }, { x: 12, y: 8, r: 4.5, z: 3 }, { x: 7, y: 16, r: 3, z: 2 }, { x: 17, y: 16, r: 3, z: 2 }], RAMP.stone, x + 4, y - 12); dLine(c, x + 25, y - 14, x + 25, y + 14, "ol"); dLine(c, x + 24, y - 13, x + 24, y + 13, "t4"); dR(c, x + 22, y + 10, 5, 2, "gd"); } },
+    { id: "tran_phap", n: "Trận pháp cổ", z: "l", w: 3, h: 3, on: ["stone", "cobble"], draw: (c, x, y, s, f) => { const cx = x + 24, cy = y + 24; for (const [r, col] of [[21, "c1"], [16, "c2"], [9, "c1"]]) for (let i = 0; i < 80; i++) { const a = i / 80 * Math.PI * 2; dP(c, cx + Math.cos(a) * r, cy + Math.sin(a) * r * .8, col, .9); } for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + f * .2; dR(c, cx + Math.cos(a) * 19 - 1, cy + Math.sin(a) * 15 - 1, 3, 3, (i + f) % 2 ? "c3" : "c2"); } for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2, b = a + Math.PI * 2 / 3; dLine(c, cx + Math.cos(a) * 16, cy + Math.sin(a) * 12.8, cx + Math.cos(b) * 16, cy + Math.sin(b) * 12.8, "c2", .8); } } },
+    { id: "ham_mo", n: "Cửa hầm mỏ", z: "l", w: 2, h: 2, block: 1, on: ["stone"], draw: (c, x, y) => { dR(c, x, y + 2, 32, 22, "t1"); dR(c, x, y + 2, 32, 2, "t3"); dR(c, x + 7, y + 8, 18, 16, "o0"); dR(c, x + 5, y + 6, 3, 18, "d1"); dR(c, x + 24, y + 6, 3, 18, "d1"); dR(c, x + 4, y + 5, 24, 3, "d2"); for (let i = 0; i < 4; i++) dR(c, x + 9, y + 24 + i * 2, 14, 1, "d1"); dLine(c, x + 11, y + 24, x + 10, y + 31, "t3"); dLine(c, x + 20, y + 24, x + 21, y + 31, "t3"); } },
+    { id: "ho_bac", n: "Hồ thủy ngân", z: "l", w: 3, h: 2, block: 1, on: ["stone"], draw: (c, x, y, s, f) => dPool(c, x + 24, y + 16, 21, 12, "t1", "t3", "wh", f) },
+    { id: "kiem_khong_lo", n: "Thần kiếm cắm đất", z: "l", w: 2, h: 3, block: 1, on: ["stone", "cobble", "grass", "sand"], draw: (c, x, y, s, f) => { shadow(c, x + 16, y + 45, 12, 3); dGlow(c, x + 16, y + 10, 10, "c2", .2); dR(c, x + 11, y + 14, 10, 32, "ol"); dR(c, x + 12, y + 14, 4, 31, "t4"); dR(c, x + 16, y + 14, 4, 31, "t2"); dR(c, x + 2, y + 8, 28, 7, "ol"); dR(c, x + 3, y + 9, 26, 5, "gd"); dR(c, x + 3, y + 9, 26, 1, "v4"); dP(c, x + 16, y + 11, f === 1 ? "c3" : "c2"); dR(c, x + 13, y - 6, 6, 15, "ol"); dR(c, x + 14, y - 5, 4, 13, "d1"); dR(c, x + 12, y - 9, 8, 4, "gd"); for (const a of [6, 24]) dR(c, x + a, y + 42, 4, 3, "t2"); } },
+    { id: "cu_nham_kim", n: "Cự nham kim loại", z: "l", w: 2, h: 2, block: 1, on: ["stone"], draw: (c, x, y, s, f) => { shadow(c, x + 16, y + 30, 12, 3); dR(c, x + 8, y - 8, 16, 39, "ol"); dR(c, x + 9, y - 7, 7, 37, "t3"); dR(c, x + 16, y - 7, 7, 37, "t1"); dR(c, x + 9, y - 7, 14, 3, "t4"); for (let i = 0; i < 5; i++) dR(c, x + 13, y - 1 + i * 6, 6, 2, (i + f) % 2 ? "c2" : "c1"); } },
+  ],
+};
+const DECO_BY_ID = {};
+for (const el of ORDER) for (const d of DECO[el]) { d.el = el; d.w = d.w || 1; d.h = d.h || 1; DECO_BY_ID[d.id] = d; }
+
+// ---------- sprites for the room view (same text format as src/data/sprites.lua) ----------
+const HERO = [
+  "................", "......kkkk......", ".....knnnnk.....", "....kknnnnkk....",
+  "...knnnnnnnnk...", "...knnnnnnnnk...", "..knnssssssnnk..", "..knskssssksnk..",
+  "...kssssssssk...", "...kwwwuuwwwk...", "..kswwwuuwwwsk..", "..kswwwwwwwwsk..",
+  "...kUUUUUUUUk...", "...kwwweewwwk...", "....kBBkkBBk....", "....kkk..kkk....",
+];
+const SLIME = [
+  "................", "................", "................", "................",
+  "................", "......kkkk......", "....kkccuukk....", "...kcwcuuuuuk...",
+  "..kcwwuuuuuuuk..", "..kuuwkuuwkuuk..", "..kuuuuuuuuuuk..", "..kUuuuuuuuuUk..",
+  "...kUUuuuuUUk...", "....kkkkkkkk....", "................", "................",
+];
+const BEETLE = [
+  "................", "................", "......k..k......", ".......kk.......",
+  ".....kkrrkk.....", "..k.krrrrrrk.k..", "...kkwkrrkwkk...", "..kooooooooook..",
+  ".kkooyooooyookk.", "..kooooooooook..", ".kkoRoooooRookk.", "..kooooooooook..",
+  "..k.kRRRRRRk.k..", ".....kkkkkk.....", "................", "................",
+];
+const CHEST = [
+  "................", "................", "................", "...kkkkkkkkkk...",
+  "..kbbbbbbbbbbk..", "..kbSSSSSSSSbk..", "..kbbbbbbbbbbk..", "..kkkkkyykkkkk..",
+  "..kBbbbyybbbBk..", "..kBbbbkkbbbBk..", "..kBbbbbbbbbBk..", "..kBBBBBBBBBBk..",
+  "...kkkkkkkkkk...", "................", "................", "................",
+];
+function makeSprite(rows, remap) {
+  const c = document.createElement("canvas"); c.width = 16; c.height = 16;
+  const x = c.getContext("2d");
+  rows.forEach((r, j) => { for (let i = 0; i < 16; i++) { let ch = r[i]; if (ch === ".") continue; if (remap) ch = remap[ch] || ch; x.fillStyle = PAL[ch]; x.fillRect(i, j, 1, 1); } });
+  return c;
+}
+// slimes take the colour of the element they live in
+const SLIME_TINT = {
+  thuy: null,
+  moc: { c: "g", u: "G", U: "D" },
+  hoa: { c: "y", u: "o", U: "r", w: "w" },
+  tho: { c: "y", u: "S", U: "b" },
+  kim: { c: "w", u: "e", U: "E" },
+};
+let SPR = null;
+function bakeSprites() {
+  SPR = { hero: makeSprite(HERO), boss: makeSprite(BEETLE), chest: makeSprite(CHEST), slime: {} };
+  for (const el of ORDER) SPR.slime[el] = makeSprite(SLIME, SLIME_TINT[el]);
+}
+
+// =====================================================================
+// Big open field (Vampire-Survivors style) with natural borders
+// =====================================================================
+let MW = 160, MH = 160;
+const CH = 16; // chunk size in tiles (one chunk = 256x256 px, a bit more than one screen)
+
+const SHAPES = { dao: "Đảo", thung: "Thung lũng", hai: "Hai vùng nối eo đất", luc: "Lục địa" };
+const BORDER = { moc: "tree", thuy: "deep", hoa: "lava", tho: "mesa", kim: "cave" };
+const BORDER_NAME = { moc: "rừng rậm", thuy: "biển sâu", hoa: "biển dung nham", tho: "vách núi", kim: "vách hang" };
+
+// open-field biome: same terrain families as the room maps, far fewer blockers so there is room to run
+function biomeOpen(el, h, r, d, cc) {
+  switch (el) {
+    case "moc":  return h > .7 ? "tree" : (d > .72 && r < .5) ? "tree" : d > .67 ? "bush" : (d < .25 && r < .25) ? "mushroom" : r < .04 ? "flower" : h < .3 ? "tall" : "grass";
+    case "thuy": if (cc > .55) return h < .3 ? "frozen" : "snow";
+      return h < .27 ? "deep" : h < .4 ? (d > .66 ? "reef" : "shallow") : "beach";
+    case "hoa":  return h > .72 ? "lava" : h > .67 ? "rockH" : r < .02 ? "vent" : d > .68 ? "embers" : h < .36 ? "ash" : "basalt";
+    case "tho":  if (cc > .55) return h > .73 ? "mesa" : "rocky";
+      return h > .73 ? "mesa" : h > .61 ? "dune" : r < .02 ? "cactus" : d > .72 ? (r < .35 ? "bones" : "pebbles") : "sand";
+    case "kim":  return h > .72 ? "cave" : h > .67 ? "crystal" : r < .02 ? "spikes" : d > .66 ? "gravel" : (d < .3 && r < .5) ? "orevein" : "stone";
+  }
+}
+
+function genField(spec) {
+  const { seed, mix, shape } = spec;
+  MW = spec.w; MH = spec.h;
+  const R = mulberry32(seed), N = MW * MH;
+  const tile = new Array(N), owner = new Array(N), land = new Uint8Array(N);
+  const cx = MW / 2, cy = MH / 2, vertical = R() < .5;
+  const A1 = { x: MW * .3, y: MH * (.3 + R() * .15) }, A2 = { x: MW * .7, y: MH * (.55 + R() * .15) };
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    let nx = (x - cx) / (MW / 2), ny = (y - cy) / (MH / 2);
+    if (vertical) [nx, ny] = [ny, nx];
+    let base;
+    if (shape === "dao") base = 1 - Math.hypot(nx, ny);
+    else if (shape === "thung") base = 1 - Math.hypot(nx * .62, ny * 1.7);
+    else if (shape === "hai") {
+      const b1 = 1 - Math.hypot((x - A1.x) / (MW * .36), (y - A1.y) / (MH * .36)), b2 = 1 - Math.hypot((x - A2.x) / (MW * .36), (y - A2.y) / (MH * .36));
+      const vx = A2.x - A1.x, vy = A2.y - A1.y, t = Math.max(0, Math.min(1, ((x - A1.x) * vx + (y - A1.y) * vy) / (vx * vx + vy * vy)));
+      const dc = Math.hypot(x - (A1.x + vx * t), y - (A1.y + vy * t));
+      base = Math.max(b1, b2, .55 - dc / 9);
+    } else base = 1 - Math.pow(Math.max(Math.abs(nx), Math.abs(ny)), 1.6);
+    const n = fbm(x * .045, y * .045, seed + 11) - .5;
+    const edge = Math.min(x, y, MW - 1 - x, MH - 1 - y);
+    land[y * MW + x] = edge > 6 && base + n * .6 > .2 ? 1 : 0;
+  }
+  // keep only the largest piece of land so everything walkable is connected
+  {
+    const comp = new Int32Array(N).fill(-1); let best = -1, bestN = 0, id = 0;
+    for (let i = 0; i < N; i++) {
+      if (!land[i] || comp[i] >= 0) continue;
+      const st = [i]; comp[i] = id; let n = 0;
+      while (st.length) { const k = st.pop(); n++; const x = k % MW, y = (k / MW) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= MW || yy >= MH) continue; const j = yy * MW + xx; if (land[j] && comp[j] < 0) { comp[j] = id; st.push(j); } } }
+      if (n > bestN) { bestN = n; best = id; } id++;
+    }
+    for (let i = 0; i < N; i++) if (land[i] && comp[i] !== best) land[i] = 0;
+  }
+  // element regions (Voronoi with warped coordinates), same mixing rules as the room maps
+  const seeds = [];
+  mix.forEach(({ el, w }) => { const n = Math.max(2, Math.round(w * 26)); for (let i = 0; i < n; i++) seeds.push({ el, x: R() * MW, y: R() * MH }); });
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    const wx = x + (fbm(x * .035, y * .035, seed + 1) - .5) * 30, wy = y + (fbm(x * .035, y * .035, seed + 2) - .5) * 30;
+    let d1 = 1e9, A = null, d2 = 1e9, B = null;
+    for (const s of seeds) { const d = Math.hypot(s.x - wx, s.y - wy); if (d < d1) { d1 = d; A = s.el; } }
+    for (const s of seeds) if (s.el !== A) { const d = Math.hypot(s.x - wx, s.y - wy); if (d < d2) { d2 = d; B = s.el; } }
+    const i = y * MW + x;
+    owner[i] = A;
+    if (!land[i]) { tile[i] = BORDER[A]; continue; }
+    const h = fbm(x * .1, y * .1, seed + 3), r = hash(x, y, seed + 4), r2 = fbm(x * .2, y * .2, seed + 5), dd = fbm(x * .28, y * .28, seed + 8), cc = fbm(x * .035, y * .035, seed + 40);
+    if (B) {
+      const p = PAIR[pairKey(A, B)], gap = d2 - d1;
+      if (isSinh(A, B) && gap < 6) { tile[i] = r2 < .42 ? p.floor : r2 < .46 ? p.extra : biomeOpen(r2 < .62 ? A : B, h, r, dd, cc); continue; }
+      if (!isSinh(A, B) && gap < 2.2) { tile[i] = gap < .9 && r < .6 ? p.extra : p.floor; continue; }
+    }
+    tile[i] = biomeOpen(A, h, r, dd, cc);
+  }
+  for (let pass = 0; pass < 2; pass++) {
+    const copy = tile.slice();
+    for (let y = 1; y < MH - 1; y++) for (let x = 1; x < MW - 1; x++) {
+      const i = y * MW + x; if (!land[i]) continue;
+      const id = copy[i], cnt = {}; let same = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue; const n = copy[i + dy * MW + dx]; if (n === id) same++; else cnt[n] = (cnt[n] || 0) + 1; }
+      if (same <= 1) { let best = id, bc = 0; for (const k in cnt) if (cnt[k] > bc) { bc = cnt[k]; best = k; } tile[i] = best; }
+    }
+  }
+  const map = { spec, seed, mix, tile, owner, land, path: new Uint8Array(N) };
+  map.solid = new Uint8Array(N);
+  for (let i = 0; i < N; i++) map.solid[i] = !land[i] || T[tile[i]].k === "block" ? 1 : 0;
+
+  // spawn: open ground nearest the middle of the land
+  let sx = 0, sy = 0, cnt = 0;
+  for (let i = 0; i < N; i++) if (land[i]) { sx += i % MW; sy += (i / MW) | 0; cnt++; }
+  sx = Math.round(sx / cnt); sy = Math.round(sy / cnt);
+  map.spawn = null;
+  for (let r = 0; r < 60 && !map.spawn; r++) for (let dy = -r; dy <= r && !map.spawn; dy++) for (let dx = -r; dx <= r && !map.spawn; dx++) {
+    const x = sx + dx, y = sy + dy; let ok = true;
+    for (let j = -2; j <= 2 && ok; j++) for (let i = -2; i <= 2 && ok; i++) { const k = (y + j) * MW + x + i; if (k < 0 || k >= N || map.solid[k] || T[tile[k]].k !== "floor") ok = false; }
+    if (ok) map.spawn = { x, y };
+  }
+  placeField(map, R);
+  // what the player can actually reach
+  map.reach = new Uint8Array(N);
+  { const st = [map.spawn.y * MW + map.spawn.x]; map.reach[st[0]] = 1; while (st.length) { const k = st.pop(), x = k % MW, y = (k / MW) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const j = (y + dy) * MW + x + dx; if (!map.reach[j] && !map.solid[j]) { map.reach[j] = 1; st.push(j); } } } }
+  map.reachCount = map.reach.reduce((a, b) => a + b, 0);
+  // the hidden final boss sits behind a sealed gate at the far side of its map
+  if (spec.bossMap) {
+    let best = null, bd = -1;
+    for (let k = 0; k < 400; k++) { const x = 8 + Math.floor(R() * (MW - 16)), y = 8 + Math.floor(R() * (MH - 16)), i = y * MW + x; if (!map.reach[i] || T[tile[i]].k !== "floor") continue; const d = Math.hypot(x - map.spawn.x, y - map.spawn.y); if (d > bd) { bd = d; best = { x, y }; } }
+    map.gate = best;
+  }
+  if (spec.giant) {
+    let best = null;
+    for (let k = 0; k < 400; k++) { const x = 8 + Math.floor(R() * (MW - 16)), y = 8 + Math.floor(R() * (MH - 16)), i = y * MW + x; if (map.reach[i] && Math.hypot(x - map.spawn.x, y - map.spawn.y) > 45) { best = { x, y }; break; } }
+    map.giantAt = best;
+  }
+  return map;
+}
+
+// props spread over the whole field: a few big landmarks, many medium ones, clusters of small decals
+function placeField(map, R) {
+  const N = MW * MH, occ = new Uint8Array(N), decos = [], mg = matIndexGrid(map);
+  const groundAt = i => MKEYS[mg[i]];
+  const sp = map.spawn;
+  const fits = (d, tx, ty) => {
+    if (Math.abs(tx - sp.x) < 6 && Math.abs(ty - sp.y) < 6) return false;
+    for (let j = 0; j < d.h; j++) for (let i = 0; i < d.w; i++) {
+      const x = tx + i, y = ty + j; if (x < 1 || y < 1 || x >= MW - 1 || y >= MH - 1) return false;
+      const k = y * MW + x;
+      if (!map.land[k] || occ[k] || map.owner[k] !== d.el || !d.on.includes(groundAt(k))) return false;
+      if (map.solid[k] && !["deep", "water"].includes(groundAt(k))) return false;
+    }
+    return true;
+  };
+  const put = (d, tx, ty) => { decos.push({ d, tx, ty }); for (let j = 0; j < d.h; j++) for (let i = 0; i < d.w; i++) { const k = (ty + j) * MW + tx + i; occ[k] = 1; if (d.block) map.solid[k] = 1; } };
+  const landN = map.land.reduce((a, b) => a + b, 0);
+  const lists = {};
+  for (const el of ORDER) for (const z of ["s", "m", "l"]) lists[el + z] = DECO[el].filter(d => d.z === z);
+  const place = (z, n) => {
+    for (let p = 0; p < n; p++) for (let t = 0; t < 30; t++) {
+      const tx = 2 + Math.floor(R() * (MW - 4)), ty = 2 + Math.floor(R() * (MH - 4)), el = map.owner[ty * MW + tx];
+      const list = lists[el + z], d = list[Math.floor(R() * list.length)];
+      if (fits(d, tx, ty)) { put(d, tx, ty); break; }
+    }
+  };
+  place("l", Math.round(landN / 650));
+  place("m", Math.round(landN / 38));
+  for (let y = 1; y < MH - 1; y++) for (let x = 1; x < MW - 1; x++) {
+    const k = y * MW + x;
+    if (!map.land[k] || occ[k] || map.solid[k]) continue;
+    if (R() > (fbm(x * .3, y * .3, map.seed + 77) > .6 ? .32 : .045)) continue;
+    const list = lists[map.owner[k] + "s"], d = list[Math.floor(R() * list.length)];
+    if (d.on.includes(groundAt(k))) { decos.push({ d, tx: x, ty: y }); occ[k] = 1; }
+  }
+  map.decos = decos;
+  // index the standing props by chunk so a frame only looks at what is near the camera
+  map.byChunk = {};
+  for (const dc of decos) { if (dc.d.z === "s") continue; const key = ((dc.tx / CH) | 0) + "," + ((dc.ty / CH) | 0); (map.byChunk[key] ||= []).push(dc); }
+}
+
+// =====================================================================
+// World: regions -> maps, all fixed by the player's seed
+// =====================================================================
+const BOSS_SPECIES = ["Cửu Vĩ Hồ", "Huyết Lang Vương", "Thôn Thiên Mãng", "Kim Giáp Ngạc", "Hỏa Kỳ Lân", "Băng Phượng", "Thạch Cự Viên", "Ám Ảnh Điêu"];
+function genWorld(seed) {
+  const R = mulberry32(seed ^ 0x2c1b3c6d);
+  const prim = ORDER.slice();
+  for (let i = prim.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [prim[i], prim[j]] = [prim[j], prim[i]]; }
+  return prim.map((el, ri) => {
+    const extraN = R() < .4 ? 0 : R() < .75 ? 1 : 2, others = ORDER.filter(e => e !== el), extras = [];
+    while (extras.length < extraN) { const e = others[Math.floor(R() * others.length)]; if (!extras.includes(e)) extras.push(e); }
+    const mainW = extraN ? .55 + R() * .15 : 1;
+    const mix = [{ el, w: mainW }, ...extras.map(e => ({ el: e, w: (1 - mainW) / extraN }))];
+    const nMaps = 5 + Math.floor(R() * 3);
+    const boss = { species: BOSS_SPECIES[Math.floor(R() * BOSS_SPECIES.length)], el: mix[Math.floor(R() * mix.length)].el }; // hidden from the player
+    const maps = [];
+    for (let m = 0; m < nMaps; m++) {
+      const shapeKeys = Object.keys(SHAPES), size = 136 + Math.floor(R() * 40);
+      maps.push({
+        seed: (seed * 131 + ri * 7919 + m * 104729) >>> 0, mix, shape: shapeKeys[Math.floor(R() * shapeKeys.length)],
+        w: size + Math.floor(R() * 16), h: size, quota: 180 + ri * 60 + m * 40, giant: m > 0 && R() < .4, bossMap: m === nMaps - 1, idx: m, region: ri,
+      });
+    }
+    return { el, mix, maps, boss, idx: ri };
+  });
+}
+
+// =====================================================================
+// Rendering: cached ground chunks + per-frame standing objects
+// =====================================================================
+const SWORD_ROWS = [
+  ".......kk.......", "......kwek......", "......kwek......", "......kwek......", "......kwek......", "......kwek......",
+  "......kwek......", "......kwek......", "......kwek......", "....kyyyyyyk....", "......kBBk......", "......kBnk......",
+  "......kBBk......", "......kBnk......", "......kyyk......", ".......kk.......",
+];
+function chunkCanvas(map, cx, cy) {
+  const key = cx + "," + cy;
+  if (map.chunks[key]) return map.chunks[key];
+  const c = document.createElement("canvas"); c.width = CH * 16; c.height = CH * 16;
+  const ctx = c.getContext("2d"), tx0 = cx * CH, ty0 = cy * CH, X0 = tx0 * 16, Y0 = ty0 * 16;
+  drawGround(ctx, map, X0, Y0, CH * 16, CH * 16, 0);
+  drawCliffs(ctx, map, tx0, ty0, CH, CH, X0, Y0);
+  for (const dc of map.decos) if (dc.d.z === "s" && dc.tx >= tx0 && dc.ty >= ty0 && dc.tx < tx0 + CH && dc.ty < ty0 + CH) dc.d.draw(ctx, dc.tx * 16 - X0, dc.ty * 16 - Y0, Math.floor(hash(dc.tx, dc.ty, 6) * 1000), 0);
+  map.chunks[key] = c;
+  return c;
+}
+function minimapBase(map) {
+  const c = document.createElement("canvas"); c.width = MW; c.height = MH;
+  const g = c.getContext("2d"), img = g.createImageData(MW, MH), mg = matIndexGrid(map);
+  for (let i = 0; i < MW * MH; i++) {
+    let rgb = RGB[MAT[MKEYS[mg[i]]].base];
+    if (map.solid[i] && map.land[i]) rgb = rgb.map(v => v * .6);
+    if (!map.land[i]) rgb = rgb.map(v => v * .45);
+    img.data.set([rgb[0], rgb[1], rgb[2], 255], i * 4);
+  }
+  g.putImageData(img, 0, 0);
+  return c;
+}
+
+// =====================================================================
+// Survival loop
+// =====================================================================
+const LOOT = {
+  linh: { n: "Linh thạch", c: "c2" },
+  moc: { n: "Linh mộc", c: "g3" }, hoa: { n: "Hỏa tinh thạch", c: "v3" }, thuy: { n: "Băng phách", c: "w4" }, tho: { n: "Hoàng thổ tinh", c: "s1" }, kim: { n: "Huyền thiết", c: "t4" },
+  dan: { n: "Yêu đan", c: "r2" }, dan2: { n: "Yêu đan cổ (khổng lồ)", c: "k2" }, cp: { n: "Mảnh công pháp", c: "y1" },
+};
+const G = { stash: {} };
+
+function startRun(map) {
+  Object.assign(G, {
+    map, state: "play", t: 0, px: map.spawn.x * 16 + 8, py: map.spawn.y * 16 + 8, hp: 20, maxHp: 20, inv: 0,
+    kills: 0, spawned: 0, quota: map.spec.quota, mobs: [], drops: [], bag: {}, portals: [], next: 0, slashes: [], swordCd: 0, swordFx: null,
+    hazardT: 0, msg: null, msgT: 0, giant: null, gateSeen: false,
+  });
+  if (map.giantAt) G.giant = { x: map.giantAt.x * 16 + 8, y: map.giantAt.y * 16 + 8, hp: 60, max: 60, awake: false, hit: 0 };
+  hideOverlay(); updateHud();
+}
+
+const KEYS = new Set();
+function solidAtPx(x, y) { const tx = Math.floor(x / 16), ty = Math.floor(y / 16); if (tx < 0 || ty < 0 || tx >= MW || ty >= MH) return true; return G.map.solid[ty * MW + tx] === 1; }
+function boxFree(x, y) { return !solidAtPx(x - 4, y - 1) && !solidAtPx(x + 4, y - 1) && !solidAtPx(x - 4, y + 3) && !solidAtPx(x + 4, y + 3); }
+function tileAt(x, y) { return G.map.tile[Math.floor(y / 16) * MW + Math.floor(x / 16)]; }
+
+function spawnMob() {
+  const m = G.map, progress = G.kills / G.quota;
+  for (let k = 0; k < 12; k++) {
+    const a = Math.random() * Math.PI * 2, d = 150 + Math.random() * 40;
+    const x = G.px + Math.cos(a) * d, y = G.py + Math.sin(a) * d, tx = Math.floor(x / 16), ty = Math.floor(y / 16);
+    if (tx < 0 || ty < 0 || tx >= MW || ty >= MH) continue;
+    const i = ty * MW + tx;
+    if (!m.reach[i]) continue;
+    const elite = progress > .3 && Math.random() < .08;
+    G.mobs.push({ x, y, el: m.owner[i], elite, hp: elite ? 5 : 1, sp: (elite ? 24 : 30) + Math.random() * 12, hit: 0 });
+    G.spawned++;
+    return;
+  }
+}
+function dropLoot(x, y, elite, el) {
+  const add = (k, n = 1) => G.drops.push({ k, n, x: x + (Math.random() - .5) * 10, y: y + (Math.random() - .5) * 8 });
+  add("linh", elite ? 5 : 1);
+  if (Math.random() < .35) add(el);
+  if (elite && Math.random() < .6) add("dan");
+  if (elite && Math.random() < .06) add("cp");
+}
+function say(text) { G.msg = text; G.msgT = 3; }
+function openPortal(label) {
+  const m = G.map;
+  for (let k = 0; k < 300; k++) {
+    const a = Math.random() * Math.PI * 2, d = (22 + Math.random() * 12) * 16, x = G.px + Math.cos(a) * d, y = G.py + Math.sin(a) * d;
+    const tx = Math.floor(x / 16), ty = Math.floor(y / 16); if (tx < 2 || ty < 2 || tx >= MW - 2 || ty >= MH - 2) continue;
+    const i = ty * MW + tx; if (!m.reach[i] || T[m.tile[i]].k !== "floor") continue;
+    G.portals.push({ x: tx * 16 + 8, y: ty * 16 + 8, life: 45, stand: 0 });
+    say(label + " Trận truyền tống đã mở, đi theo mũi tên để rút lui.");
+    return;
+  }
+}
+
+function update(dt) {
+  if (G.state !== "play") return;
+  G.t += dt; if (G.msgT > 0) G.msgT -= dt; if (G.inv > 0) G.inv -= dt;
+  // move
+  let vx = 0, vy = 0;
+  if (KEYS.has("ArrowLeft") || KEYS.has("a")) vx--; if (KEYS.has("ArrowRight") || KEYS.has("d")) vx++;
+  if (KEYS.has("ArrowUp") || KEYS.has("w")) vy--; if (KEYS.has("ArrowDown") || KEYS.has("s")) vy++;
+  if (vx || vy) {
+    const l = Math.hypot(vx, vy), kind = T[tileAt(G.px, G.py)].k, sp = 72 * (kind === "slow" ? .55 : 1) * dt;
+    const nx = G.px + vx / l * sp, ny = G.py + vy / l * sp;
+    if (boxFree(nx, G.py)) G.px = nx; if (boxFree(G.px, ny)) G.py = ny;
+    G.face = vx < 0 ? -1 : vx > 0 ? 1 : G.face;
+  }
+  if (T[tileAt(G.px, G.py)].k === "hazard") { G.hazardT -= dt; if (G.hazardT <= 0) { hurt(1); G.hazardT = .6; } }
+  // waves: keep a crowd around the player until the quota is used up
+  const progress = G.kills / G.quota;
+  const want = Math.min(G.quota - G.spawned + G.mobs.length, Math.round(16 + progress * 50), 70);
+  G.next -= dt;
+  while (G.mobs.length < want && G.spawned < G.quota && G.next <= 0) { spawnMob(); G.next = .12; }
+  // monsters chase, push apart, hurt on touch
+  for (const m of G.mobs) {
+    const dx = G.px - m.x, dy = G.py - m.y, d = Math.hypot(dx, dy) || 1;
+    const nx = m.x + dx / d * m.sp * dt, ny = m.y + dy / d * m.sp * dt;
+    if (!solidAtPx(nx, m.y)) m.x = nx; if (!solidAtPx(m.x, ny)) m.y = ny;
+    if (m.hit > 0) m.hit -= dt;
+    if (d < 10) hurt(m.elite ? 2 : 1);
+    if (d > 420) { m.x = G.px - dx / d * 170; m.y = G.py - dy / d * 170; } // left far behind: bring it back to the edge
+  }
+  for (let i = 0; i < G.mobs.length; i++) for (let j = i + 1; j < Math.min(G.mobs.length, i + 8); j++) {
+    const a = G.mobs[i], b = G.mobs[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+    if (d > 0 && d < 10) { const p = (10 - d) / 2 / d; a.x -= dx * p; a.y -= dy * p; b.x += dx * p; b.y += dy * p; }
+  }
+  // giant: sleeps until the player comes close
+  const gi = G.giant;
+  if (gi && gi.hp > 0) {
+    const dx = G.px - gi.x, dy = G.py - gi.y, d = Math.hypot(dx, dy) || 1;
+    if (!gi.awake && d < 140) { gi.awake = true; say("Một yêu thú khổng lồ đã thức giấc!"); }
+    if (gi.awake) { const nx = gi.x + dx / d * 20 * dt, ny = gi.y + dy / d * 20 * dt; if (!solidAtPx(nx, gi.y)) gi.x = nx; if (!solidAtPx(gi.x, ny)) gi.y = ny; if (d < 20) hurt(3); }
+    if (gi.hit > 0) gi.hit -= dt;
+  }
+  // floating sword: auto-attacks the nearest target in range
+  G.swordCd -= dt;
+  if (G.swordCd <= 0) {
+    let best = null, bd = FAST ? 90 : 60;
+    for (const m of G.mobs) { const d = Math.hypot(m.x - G.px, m.y - G.py); if (d < bd) { bd = d; best = m; } }
+    if (gi && gi.hp > 0 && gi.awake && Math.hypot(gi.x - G.px, gi.y - G.py) < bd + 10) best = gi;
+    if (best) {
+      best.hp -= FAST ? 3 : 1; best.hit = .12;
+      G.slashes.push({ x: best.x, y: best.y - 4, t: 0, a: Math.random() * 360 });
+      G.swordFx = { x: best.x, y: best.y, t: 0 };
+      G.swordCd = FAST ? .12 : .42;
+    }
+  }
+  for (let i = G.mobs.length - 1; i >= 0; i--) {
+    const m = G.mobs[i];
+    if (m.hp <= 0) { dropLoot(m.x, m.y, m.elite, m.el); G.mobs.splice(i, 1); G.kills++; checkMilestones(); }
+  }
+  if (gi && gi.hp <= 0 && !gi.dead) { gi.dead = true; G.drops.push({ k: "dan2", n: 1, x: gi.x, y: gi.y }, { k: "cp", n: 1, x: gi.x + 6, y: gi.y }, { k: "linh", n: 30, x: gi.x - 6, y: gi.y }); say("Đã hạ yêu thú khổng lồ!"); }
+  for (const s of G.slashes) s.t += dt; G.slashes = G.slashes.filter(s => s.t < .22);
+  if (G.swordFx) { G.swordFx.t += dt; if (G.swordFx.t > .2) G.swordFx = null; }
+  // loot: magnet + pick up into the run bag
+  for (let i = G.drops.length - 1; i >= 0; i--) {
+    const o = G.drops[i], dx = G.px - o.x, dy = G.py - o.y, d = Math.hypot(dx, dy);
+    if (d < 42) { o.x += dx / d * 150 * dt; o.y += dy / d * 150 * dt; }
+    if (d < 8) { G.bag[o.k] = (G.bag[o.k] || 0) + o.n; G.drops.splice(i, 1); }
+  }
+  // portals: stand inside for 3 s to leave with the bag; getting hit resets the count
+  for (const p of G.portals) {
+    p.life -= dt;
+    if (Math.hypot(G.px - p.x, G.py - p.y) < 14) { p.stand += dt; if (p.stand >= 3) return finish("extract"); } else p.stand = 0;
+  }
+  G.portals = G.portals.filter(p => p.life > 0);
+  if (G.map.gate && !G.gateSeen && Math.hypot(G.px - (G.map.gate.x * 16 + 8), G.py - (G.map.gate.y * 16 + 8)) < 60) { G.gateSeen = true; say("Phong ấn của trùm cuối. Bên trong là gì, chưa ai biết."); }
+  if (G.kills >= G.quota && G.mobs.length === 0) return finish("clear");
+  if ((G.t * 4 | 0) !== G.hudTick) { G.hudTick = G.t * 4 | 0; updateHud(); }
+}
+function hurt(n) {
+  if (G.inv > 0 || G.state !== "play") return;
+  G.hp -= n; G.inv = .7;
+  for (const p of G.portals) p.stand = 0;
+  if (G.hp <= 0) finish("dead");
+}
+function checkMilestones() {
+  const p = G.kills / G.quota;
+  for (const [mark, label] of [[.3, "30%."], [.6, "60%."], [.9, "90%."]]) {
+    const key = "m" + mark;
+    if (p >= mark && !G[key]) { G[key] = true; openPortal("Đã diệt " + label); }
+  }
+}
+function bagText(bag) {
+  const parts = Object.keys(LOOT).filter(k => bag[k]).map(k => `${LOOT[k].n} ×${bag[k]}`);
+  return parts.length ? parts.join(", ") : "không có gì";
+}
+function finish(kind) {
+  G.state = kind; updateHud();
+  if (kind === "dead") return showOverlay("Tử vong", `Toàn bộ đồ nhặt trong lượt này bị mất: ${bagText(G.bag)}.`, "Vào lại map");
+  for (const k in G.bag) G.stash[k] = (G.stash[k] || 0) + G.bag[k];
+  renderStash();
+  if (kind === "extract") showOverlay("Rút lui thành công", `Mang về động phủ: ${bagText(G.bag)}. Đã diệt ${G.kills}/${G.quota}.`, "Vào lại để farm tiếp");
+  else showOverlay("Khai thông map", `Đã diệt sạch ${G.quota} yêu thú. Mang về: ${bagText(G.bag)}.${G.map.gate ? " Phong ấn trùm cuối rung chuyển... (trận đánh trùm chưa có trong bản xem thử)" : ""}`, "Vào lại để farm tiếp");
+}
+
+// ---------- draw one frame ----------
+let SPRITES = null;
+function bakeGameSprites() {
+  SPRITES = { hero: makeSprite(HERO), sword: makeSprite(SWORD_ROWS), elite: makeSprite(BEETLE), slime: {} };
+  for (const el of ORDER) SPRITES.slime[el] = makeSprite(SLIME, SLIME_TINT[el]);
+  SPRITES.slimeHit = makeSprite(SLIME, { k: "w", c: "w", u: "w", U: "w", w: "w" });
+}
+function drawFrame(ctx, frame) {
+  const m = G.map, VW = 256, VH = 192;
+  const camX = Math.round(Math.max(0, Math.min(MW * 16 - VW, G.px - VW / 2))), camY = Math.round(Math.max(0, Math.min(MH * 16 - VH, G.py - VH / 2)));
+  const cx0 = Math.floor(camX / 256), cy0 = Math.floor(camY / 256);
+  for (let cy = cy0; cy <= cy0 + 1; cy++) for (let cx = cx0; cx <= cx0 + 1; cx++) if (cx * CH < MW && cy * CH < MH) ctx.drawImage(chunkCanvas(m, cx, cy), cx * 256 - camX, cy * 256 - camY);
+  const list = [];
+  // tile objects + props near the camera
+  const tx0 = Math.floor(camX / 16) - 2, ty0 = Math.floor(camY / 16) - 1, tx1 = tx0 + 20, ty1 = ty0 + 17;
+  for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+    if (tx < 0 || ty < 0 || tx >= MW || ty >= MH) continue;
+    const o = LOOK[m.tile[ty * MW + tx]].o; if (!o) continue;
+    list.push({ y: ty * 16 + 16, f: () => DRAW[o](ctx, tx * 16 - camX, ty * 16 - camY, Math.floor(hash(tx, ty, 5) * 1000), m, tx, ty, frame) });
+  }
+  for (let cy = cy0 - 1; cy <= cy0 + 2; cy++) for (let cx = cx0 - 1; cx <= cx0 + 2; cx++) for (const dc of m.byChunk[cx + "," + cy] || []) {
+    const x = dc.tx * 16 - camX, y = dc.ty * 16 - camY;
+    if (x > VW + 32 || y > VH + 64 || x + dc.d.w * 16 < -48 || y + dc.d.h * 16 < -16) continue;
+    list.push({ y: (dc.ty + dc.d.h) * 16, f: () => dc.d.draw(ctx, x, y, Math.floor(hash(dc.tx, dc.ty, 6) * 1000), frame) });
+  }
+  // sealed boss gate
+  if (m.gate) { const gx = m.gate.x * 16 - camX, gy = m.gate.y * 16 - camY; list.push({ y: m.gate.y * 16 + 16, f: () => drawGate(ctx, gx, gy, frame) }); }
+  for (const p of G.portals) list.push({ y: p.y - 4, f: () => drawPortal(ctx, p.x - camX, p.y - camY, frame, p.stand / 3) });
+  for (const o of G.drops) list.push({ y: o.y, f: () => { const x = Math.round(o.x - camX), y = Math.round(o.y - camY), c = LOOT[o.k].c; ctx.fillStyle = CP.ol; ctx.fillRect(x - 2, y - 2, 5, 5); ctx.fillStyle = CP[c]; ctx.fillRect(x - 1, y - 1, 3, 3); ctx.fillStyle = CP.wh; ctx.fillRect(x - 1, y - 1, 1, 1); } });
+  for (const mo of G.mobs) list.push({ y: mo.y + 4, f: () => {
+    const img = mo.hit > 0 ? SPRITES.slimeHit : mo.elite ? SPRITES.elite : SPRITES.slime[mo.el];
+    const x = Math.round(mo.x - 8 - camX), y = Math.round(mo.y - 12 - camY) - ((frame + (mo.x | 0)) % 2);
+    shadow(ctx, mo.x - camX, mo.y + 2 - camY, 4, 1, .3); ctx.drawImage(img, x, y);
+  } });
+  const gi = G.giant;
+  if (gi && gi.hp > 0) list.push({ y: gi.y + 8, f: () => {
+    const x = gi.x - camX, y = gi.y - camY; shadow(ctx, x, y + 6, 14, 3, .35);
+    ctx.drawImage(gi.hit > 0 ? SPRITES.slimeHit : SPRITES.elite, Math.round(x - 24), Math.round(y - 36), 48, 48);
+    ctx.fillStyle = CP.ol; ctx.fillRect(Math.round(x - 16), Math.round(y - 40), 32, 4); ctx.fillStyle = CP.r1; ctx.fillRect(Math.round(x - 15), Math.round(y - 39), Math.round(30 * gi.hp / gi.max), 2);
+  } });
+  list.push({ y: G.py + 4, f: () => {
+    const x = Math.round(G.px - 8 - camX), y = Math.round(G.py - 14 - camY);
+    shadow(ctx, G.px - camX, G.py + 2 - camY, 5, 1, .35);
+    if (!(G.inv > 0 && (frame + Math.floor(G.t * 20)) % 2)) ctx.drawImage(SPRITES.hero, x, y);
+    // floating sword at the shoulder, darting to the target when it strikes
+    let sx = G.px + 9, sy = G.py - 10 + Math.round(Math.sin(G.t * 4) * 1.5), ang = 0;
+    if (G.swordFx) { const k = Math.sin(Math.min(1, G.swordFx.t / .2) * Math.PI); sx += (G.swordFx.x - sx) * k; sy += (G.swordFx.y - 8 - sy) * k; ang = 90 * k; }
+    ctx.save(); ctx.translate(Math.round(sx - camX), Math.round(sy - camY)); ctx.rotate(ang * Math.PI / 180); ctx.drawImage(SPRITES.sword, -8, -12); ctx.restore();
+  } });
+  list.sort((a, b) => a.y - b.y).forEach(it => it.f());
+  for (const s of G.slashes) { const p = s.t / .22, x = s.x - camX, y = s.y - camY; for (let a = 0; a < 140; a += 6) { const r = 9, aa = (s.a + a) * Math.PI / 180; pxc(ctx, x + Math.cos(aa) * r, y + Math.sin(aa) * r * .7, a > 100 ? "c2" : "wh", 1 - p); } }
+  // arrows to portals that are off-screen
+  for (const p of G.portals) {
+    const dx = p.x - G.px, dy = p.y - G.py; if (Math.abs(p.x - camX - VW / 2) < VW / 2 - 8 && Math.abs(p.y - camY - VH / 2) < VH / 2 - 8) continue;
+    const a = Math.atan2(dy, dx), ex = VW / 2 + Math.cos(a) * 112, ey = VH / 2 + Math.sin(a) * 80;
+    for (let i = 0; i < 6; i++) for (let j = -i; j <= i; j++) pxc(ctx, ex + Math.cos(a) * (6 - i) - Math.sin(a) * j * .7, ey + Math.sin(a) * (6 - i) + Math.cos(a) * j * .7, frame === 1 ? "c3" : "c2");
+  }
+  if (G.msgT > 0 && G.msg) $("toast").textContent = G.msg; else $("toast").textContent = "";
+}
+function drawPortal(ctx, x, y, f, fill) {
+  shadow(ctx, x, y + 2, 12, 4, .3);
+  for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2 + f * .3; pxc(ctx, x + Math.cos(a) * 12, y + Math.sin(a) * 6, i % 4 === f ? "wh" : "c2"); pxc(ctx, x + Math.cos(-a) * 8, y + Math.sin(-a) * 4, "c1", .8); }
+  for (let i = 0; i < 4; i++) { const yy = y - 4 - ((f * 3 + i * 5) % 18); pxc(ctx, x - 6 + i * 4, yy, "c3"); }
+  if (fill > 0) { ctx.fillStyle = CP.ol; ctx.fillRect(Math.round(x - 12), Math.round(y - 22), 24, 4); ctx.fillStyle = CP.c2; ctx.fillRect(Math.round(x - 11), Math.round(y - 21), Math.round(22 * Math.min(1, fill)), 2); }
+}
+function drawGate(ctx, x, y, f) {
+  shadow(ctx, x + 8, y + 15, 18, 4, .35);
+  ctx.fillStyle = CP.ol; ctx.fillRect(x - 12, y - 22, 40, 38);
+  ctx.fillStyle = CP.t1; ctx.fillRect(x - 11, y - 21, 38, 36);
+  ctx.fillStyle = CP.t2; ctx.fillRect(x - 11, y - 21, 38, 4);
+  ctx.fillStyle = CP.o0; ctx.fillRect(x - 3, y - 12, 22, 27);
+  for (let i = 0; i < 5; i++) pxc(ctx, x + 1 + i * 4, y - 4 + (i % 2) * 6, (i + f) % 2 ? "p3" : "r2");
+  for (let i = 0; i < 36; i++) { const a = i / 36 * Math.PI * 2 + f * .2; pxc(ctx, x + 8 + Math.cos(a) * 20, y + 4 + Math.sin(a) * 9, "p2", .7); }
+}
+
+// =====================================================================
+// Page UI
+// =====================================================================
+const $ = id => document.getElementById(id);
+let FAST = false;
+const W = { seed: 0, regions: [], sel: null, cache: {} };
+
+function loadMap(spec) {
+  const key = spec.seed;
+  $("loading").hidden = false;
+  setTimeout(() => {
+    let map = W.cache[key];
+    if (!map) { map = genField(spec); map.chunks = {}; map.mini = minimapBase(map); W.cache[key] = map; }
+    else { MW = spec.w; MH = spec.h; }
+    W.sel = spec;
+    startRun(map);
+    renderRegions(); renderInfo();
+    $("loading").hidden = true;
+    $("game").focus();
+  }, 30);
+}
+
+function renderRegions() {
+  const box = $("regions"); box.textContent = "";
+  W.regions.forEach(r => {
+    const row = document.createElement("div"); row.className = "region";
+    const head = document.createElement("div"); head.className = "region-head";
+    const name = document.createElement("b"); name.textContent = "Vùng " + (r.idx + 1);
+    const chips = document.createElement("span"); chips.className = "mix";
+    r.mix.forEach(({ el }) => { const c = document.createElement("span"); c.className = "chip"; c.style.color = EL[el].color; c.textContent = EL[el].name; chips.append(c); });
+    head.append(name, chips);
+    const maps = document.createElement("div"); maps.className = "maps";
+    r.maps.forEach(s => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "mapbtn"; b.id = `map-${r.idx}-${s.idx}`;
+      b.textContent = s.bossMap ? "???" : String(s.idx + 1);
+      b.title = s.bossMap ? "Map trùm cuối (giấu kín)" : `Map ${s.idx + 1}${s.giant ? " · có khổng lồ" : ""}`;
+      if (s.giant) b.classList.add("giant");
+      if (s.bossMap) b.classList.add("boss");
+      b.setAttribute("aria-pressed", W.sel === s);
+      b.addEventListener("click", () => loadMap(s));
+      maps.append(b);
+    });
+    row.append(head, maps); box.append(row);
+  });
+}
+function renderInfo() {
+  const s = W.sel, m = G.map; if (!s) return;
+  const region = W.regions[s.region];
+  $("mapTitle").textContent = `Vùng ${s.region + 1} · ${s.bossMap ? "Map trùm cuối" : "Map " + (s.idx + 1)}`;
+  const els = s.mix.map(x => EL[x.el].name).join(" + ");
+  const borders = [...new Set(s.mix.map(x => BORDER_NAME[x.el]))].join(", ");
+  const lines = [
+    `Hành: ${els}. Hình dạng: ${SHAPES[s.shape]}, ${s.w}×${s.h} ô (khoảng ${Math.round(s.w / 16)}×${Math.round(s.h / 12)} màn hình).`,
+    `Biên tự nhiên: ${borders}. Đất đi được: ${m.reachCount.toLocaleString("vi-VN")} ô.`,
+    `Số yêu thú cần diệt: ${s.quota}. ${s.giant ? "Có một yêu thú khổng lồ đang ngủ ở xa." : "Không có khổng lồ."}`,
+    s.bossMap ? `Trùm cuối của vùng: ??? (giấu kín tới lúc gặp; sau phong ấn ở xa điểm xuất phát).` : `Trùm cuối của vùng nằm ở map "???" cuối danh sách.`,
+  ];
+  $("mapInfo").textContent = ""; lines.forEach(t => { const p = document.createElement("p"); p.textContent = t; $("mapInfo").append(p); });
+  void region;
+}
+function updateHud() {
+  if (!G.map) return;
+  $("hpFill").style.width = Math.max(0, G.hp / G.maxHp * 100) + "%";
+  $("hpText").textContent = `${Math.max(0, G.hp)}/${G.maxHp}`;
+  $("killFill").style.width = Math.min(100, G.kills / G.quota * 100) + "%";
+  $("killText").textContent = `Đã diệt ${G.kills}/${G.quota}`;
+  const bag = $("bag"); bag.textContent = "";
+  const keys = Object.keys(LOOT).filter(k => G.bag[k]);
+  if (!keys.length) { bag.textContent = "Túi trống"; }
+  keys.forEach(k => { const s = document.createElement("span"); s.className = "item"; const i = document.createElement("i"); i.style.background = CP[LOOT[k].c]; s.append(i, `${LOOT[k].n} ×${G.bag[k]}`); bag.append(s); });
+}
+function renderStash() {
+  const box = $("stash"); box.textContent = "";
+  const keys = Object.keys(LOOT).filter(k => G.stash[k]);
+  if (!keys.length) { box.textContent = "Chưa mang được gì về. Rút lui qua trận truyền tống hoặc dọn sạch map để cất đồ vào đây."; return; }
+  keys.forEach(k => { const s = document.createElement("span"); s.className = "item"; const i = document.createElement("i"); i.style.background = CP[LOOT[k].c]; s.append(i, `${LOOT[k].n} ×${G.stash[k]}`); box.append(s); });
+}
+function showOverlay(title, text, btn) { $("ovTitle").textContent = title; $("ovText").textContent = text; $("ovBtn").textContent = btn; $("overlay").hidden = false; }
+function hideOverlay() { $("overlay").hidden = true; }
+
+function drawMinimap() {
+  const c = $("mini"), m = G.map; if (!m) return;
+  c.width = MW; c.height = MH;
+  const g = c.getContext("2d");
+  g.drawImage(m.mini, 0, 0);
+  g.fillStyle = "rgba(255,255,255,.25)";
+  g.fillRect(Math.round(G.px / 16 - 8), Math.round(G.py / 16 - 6), 16, 12);
+  g.fillStyle = CP.r2; for (const mo of G.mobs) g.fillRect(Math.round(mo.x / 16), Math.round(mo.y / 16), 1, 1);
+  if (m.gate) { g.fillStyle = CP.p3; g.fillRect(m.gate.x - 2, m.gate.y - 2, 5, 5); }
+  if (G.giant && G.giant.hp > 0) { g.fillStyle = CP.v3; g.fillRect(Math.round(G.giant.x / 16) - 2, Math.round(G.giant.y / 16) - 2, 4, 4); }
+  for (const p of G.portals) { g.fillStyle = CP.c2; g.fillRect(Math.round(p.x / 16) - 2, Math.round(p.y / 16) - 2, 5, 5); }
+  g.fillStyle = CP.wh; g.fillRect(Math.round(G.px / 16) - 1, Math.round(G.py / 16) - 1, 3, 3);
+}
+
+function newWorld(seed) {
+  W.seed = seed >>> 0; $("seed").value = String(W.seed);
+  W.regions = genWorld(W.seed); W.cache = {}; G.stash = {}; renderStash();
+  loadMap(W.regions[0].maps[0]);
+}
+
+// controls
+const KEYMAP = { ArrowLeft: "ArrowLeft", ArrowRight: "ArrowRight", ArrowUp: "ArrowUp", ArrowDown: "ArrowDown", a: "a", d: "d", w: "w", s: "s", A: "a", D: "d", W: "w", S: "s" };
+$("game").addEventListener("keydown", e => { if (KEYMAP[e.key]) { KEYS.add(KEYMAP[e.key]); e.preventDefault(); } });
+$("game").addEventListener("keyup", e => { if (KEYMAP[e.key]) KEYS.delete(KEYMAP[e.key]); });
+$("game").addEventListener("blur", () => KEYS.clear());
+$("game").addEventListener("pointerdown", () => $("game").focus());
+document.querySelectorAll("[data-key]").forEach(b => {
+  const k = b.dataset.key;
+  b.addEventListener("pointerdown", e => { e.preventDefault(); KEYS.add(k); b.setPointerCapture(e.pointerId); });
+  for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(ev, () => KEYS.delete(k));
+});
+$("ovBtn").addEventListener("click", () => { startRun(G.map); $("game").focus(); });
+$("fast").addEventListener("click", () => { FAST = !FAST; $("fast").setAttribute("aria-pressed", FAST); $("game").focus(); });
+$("newWorld").addEventListener("click", () => newWorld(Math.floor(Math.random() * 1e9)));
+$("regen").addEventListener("click", () => { const v = parseInt($("seed").value, 10); newWorld(Number.isFinite(v) ? v : 0); });
+$("seed").addEventListener("keydown", e => { if (e.key === "Enter") $("regen").click(); });
+
+// boot
+bakeArt(); bakeGameSprites();
+newWorld(20261202);
+let last = 0, miniT = 0;
+(function loop(now) {
+  const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
+  if (G.map) {
+    update(dt);
+    const ctx = $("game").getContext("2d"); ctx.imageSmoothingEnabled = false;
+    drawFrame(ctx, Math.floor(now / 260) % 3);
+    miniT -= dt; if (miniT <= 0) { drawMinimap(); miniT = .2; }
+  }
+  requestAnimationFrame(loop);
+})(0);
+
+</script>
